@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aiwriter-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aiwriter
+      POSTGRES_USER: aiwriter
+      POSTGRES_PASSWORD: ${AIWRITER_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiwriter -d aiwriter"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: aiwriter-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${AIWRITER_REDIS_PASSWORD}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${AIWRITER_REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: aiwriter-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      AIWRITER_DB_URL: jdbc:postgresql://postgres:5432/aiwriter
+      AIWRITER_DB_USERNAME: aiwriter
+      AIWRITER_DB_PASSWORD: ${AIWRITER_DB_PASSWORD}
+      AIWRITER_REDIS_URL: redis://:${AIWRITER_REDIS_PASSWORD}@redis:6379/0
+      AIWRITER_JWT_PRIVATE_KEY_B64: ${AIWRITER_JWT_PRIVATE_KEY_B64}
+      AIWRITER_JWT_PUBLIC_KEY_B64: ${AIWRITER_JWT_PUBLIC_KEY_B64}
+      AIWRITER_ENCRYPTION_KEY: ${AIWRITER_ENCRYPTION_KEY}
+      AIWRITER_BOOTSTRAP_ADMIN_EMAIL: ${AIWRITER_BOOTSTRAP_ADMIN_EMAIL:-admin@aiwriter.com}
+      AIWRITER_REQUIRE_EMAIL_VERIFICATION: "false"
+      AIWRITER_MAIL_HOST: smtp.example.com
+      AIWRITER_MAIL_PORT: 587
+      AIWRITER_MAIL_USERNAME: ""
+      AIWRITER_MAIL_PASSWORD: ""
+      AIWRITER_MAIL_FROM: noreply@aiwriter.com
+      AIWRITER_MAIL_HEALTH_ENABLED: "false"
+      AIWRITER_BILLING_WEBHOOK_SECRET: ${AIWRITER_BILLING_WEBHOOK_SECRET:-}
+      AIWRITER_AFDIAN_TOKEN: ${AIWRITER_AFDIAN_TOKEN:-}
+      AIWRITER_REQUESTS_PER_MINUTE: 300
+
+volumes:
+  postgres-data:
+  redis-data:

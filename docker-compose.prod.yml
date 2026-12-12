@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aiwriter-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AIWRITER_DB_NAME:-aiwriter}
+      POSTGRES_USER: ${AIWRITER_DB_USERNAME:-aiwriter}
+      POSTGRES_PASSWORD: ${AIWRITER_DB_PASSWORD:?Database password required}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIWRITER_DB_USERNAME:-aiwriter} -d ${AIWRITER_DB_NAME:-aiwriter}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aiwriter-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: aiwriter-prod-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${AIWRITER_REDIS_PASSWORD:-}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - aiwriter-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: aiwriter-prod-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      AIWRITER_DB_URL: jdbc:postgresql://postgres:5432/${AIWRITER_DB_NAME:-aiwriter}
+      AIWRITER_DB_USERNAME: ${AIWRITER_DB_USERNAME:-aiwriter}
+      AIWRITER_DB_PASSWORD: ${AIWRITER_DB_PASSWORD:?Database password required}
+      AIWRITER_REDIS_URL: redis://:${AIWRITER_REDIS_PASSWORD:-}@redis:6379/0
+      AIWRITER_JWT_PRIVATE_KEY_B64: ${AIWRITER_JWT_PRIVATE_KEY_B64:?JWT Private Key required}
+      AIWRITER_JWT_PUBLIC_KEY_B64: ${AIWRITER_JWT_PUBLIC_KEY_B64:?JWT Public Key required}
+      AIWRITER_ENCRYPTION_KEY: ${AIWRITER_ENCRYPTION_KEY:?Encryption key required}
+      AIWRITER_BOOTSTRAP_ADMIN_EMAIL: ${AIWRITER_BOOTSTRAP_ADMIN_EMAIL:-admin@aiwriter.com}
+      AIWRITER_REQUIRE_EMAIL_VERIFICATION: ${AIWRITER_REQUIRE_EMAIL_VERIFICATION:-false}
+      AIWRITER_MAIL_HOST: ${AIWRITER_MAIL_HOST:-smtp.example.com}
+      AIWRITER_MAIL_PORT: ${AIWRITER_MAIL_PORT:-587}
+      AIWRITER_MAIL_USERNAME: ${AIWRITER_MAIL_USERNAME:-}
+      AIWRITER_MAIL_PASSWORD: ${AIWRITER_MAIL_PASSWORD:-}
+      AIWRITER_MAIL_FROM: ${AIWRITER_MAIL_FROM:-noreply@aiwriter.com}
+      AIWRITER_MAIL_HEALTH_ENABLED: "false"
+      AIWRITER_BILLING_WEBHOOK_SECRET: ${AIWRITER_BILLING_WEBHOOK_SECRET:-}
+      AIWRITER_AFDIAN_TOKEN: ${AIWRITER_AFDIAN_TOKEN:-}
+      AIWRITER_REQUESTS_PER_MINUTE: ${AIWRITER_REQUESTS_PER_MINUTE:-300}
+    networks:
+      - aiwriter-net
+
+  gateway:
+    image: nginx:alpine
+    container_name: aiwriter-prod-gateway
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./ops/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./admin-console/dist:/usr/share/nginx/html/admin:ro
+    networks:
+      - aiwriter-net
+
+volumes:
+  postgres-data:
+  redis-data:
+
+networks:
+  aiwriter-net:
+    driver: bridge

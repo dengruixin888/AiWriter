@@ -1,0 +1,53 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  mail:
+    host: ${AIWRITER_MAIL_HOST:localhost}
+    port: ${AIWRITER_MAIL_PORT:587}
+    username: ${AIWRITER_MAIL_USERNAME:}
+    password: ${AIWRITER_MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${AIWRITER_MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${AIWRITER_MAIL_SMTP_STARTTLS:false}
+  datasource:
+    url: ${AIWRITER_DB_URL}
+    username: ${AIWRITER_DB_USERNAME}
+    password: ${AIWRITER_DB_PASSWORD}
+  data:
+    redis:
+      url: ${AIWRITER_REDIS_URL}
+      timeout: ${AIWRITER_REDIS_TIMEOUT:2s}
+  flyway:
+    clean-disabled: true
+    baseline-on-migrate: false
+
+springdoc:
+  api-docs:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: always
+  health:
+    mail:
+      enabled: ${AIWRITER_MAIL_HEALTH_ENABLED:false}
+  swagger-ui:
+    enabled: false
+
+aiwriter:
+  auth:
+    require-email-verification: ${AIWRITER_REQUIRE_EMAIL_VERIFICATION:false}
+    expose-dev-token: false
+  mail:
+    from: ${AIWRITER_MAIL_FROM:noreply@aiwriter.com}
+  security:
+    jwt-private-key: ${AIWRITER_JWT_PRIVATE_KEY_B64}
+    jwt-public-key: ${AIWRITER_JWT_PUBLIC_KEY_B64}
+    encryption-key: ${AIWRITER_ENCRYPTION_KEY}
+    requests-per-minute: ${AIWRITER_REQUESTS_PER_MINUTE:180}

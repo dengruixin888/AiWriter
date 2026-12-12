@@ -1,0 +1,158 @@
+openapi: 3.0.3
+info:
+  title: AiWriter Backend API
+  version: v1
+  description: Local-first AiWriter control plane API.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/auth/register:
+    post:
+      security: []
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses: { '200': { description: Registered } }
+  /api/v1/auth/login:
+    post:
+      security: []
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses: { '200': { description: Authenticated } }
+  /api/v1/auth/refresh:
+    post: { security: [], summary: Rotate a refresh token, responses: { '200': { description: Rotated } } }
+  /api/v1/auth/verify-email:
+    post: { security: [], summary: Consume an email verification token, responses: { '200': { description: Verified } } }
+  /api/v1/auth/request-password-reset:
+    post: { security: [], summary: Request a password reset, responses: { '200': { description: Accepted } } }
+  /api/v1/auth/reset-password:
+    post: { security: [], summary: Consume a password reset token, responses: { '200': { description: Reset } } }
+  /api/v1/auth/me:
+    get: { summary: Current user, responses: { '200': { description: User profile } } }
+  /api/v1/projects:
+    get: { summary: List projects, responses: { '200': { description: Projects } } }
+    post: { summary: Create project, responses: { '200': { description: Project } } }
+  /api/v1/projects/{projectId}:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get: { summary: Get project, responses: { '200': { description: Project } } }
+    patch: { summary: Update project, responses: { '200': { description: Project } } }
+    delete: { summary: Delete project, responses: { '204': { description: Deleted } } }
+  /api/v1/projects/{projectId}/files/tree:
+    get: { summary: Read the project file tree, responses: { '200': { description: Tree } } }
+  /api/v1/projects/{projectId}/files/read:
+    post: { summary: Batch read files, responses: { '200': { description: File contents } } }
+  /api/v1/projects/{projectId}/files:
+    put: { summary: Create or overwrite a file, responses: { '200': { description: Mutation result } } }
+    delete: { summary: Soft delete a file, responses: { '200': { description: Mutation result } } }
+  /api/v1/projects/{projectId}/files/patch:
+    post: { summary: Apply a unique search/replace patch, responses: { '200': { description: Mutation result } } }
+  /api/v1/projects/{projectId}/files/import:
+    post: { summary: Import Markdown/TXT/ZIP files, responses: { '200': { description: Import result } } }
+  /api/v1/projects/{projectId}/export:
+    get: { summary: Export the project as ZIP, responses: { '200': { description: ZIP archive } } }
+  /api/v1/projects/{projectId}/export/text:
+    get: { summary: Export the project as text, responses: { '200': { description: Text document } } }
+  /api/v1/projects/{projectId}/search/files:
+    get: { summary: Search file names and正文, responses: { '200': { description: File matches } } }
+  /api/v1/projects/{projectId}/search/messages:
+    get: { summary: Search conversation messages, responses: { '200': { description: Message matches } } }
+  /api/v1/projects/{projectId}/chapters:
+    get: { summary: List chapters, responses: { '200': { description: Chapters } } }
+    post: { summary: Create or overwrite a chapter, responses: { '200': { description: Chapter mutation } } }
+  /api/v1/projects/{projectId}/outlines:
+    get: { summary: List outlines, responses: { '200': { description: Outlines } } }
+  /api/v1/projects/{projectId}/characters:
+    get: { summary: List character cards, responses: { '200': { description: Characters } } }
+  /api/v1/projects/{projectId}/world:
+    get: { summary: List world-building files, responses: { '200': { description: World files } } }
+  /api/v1/projects/{projectId}/sync/pull:
+    get: { summary: Pull changes after a cursor, responses: { '200': { description: Changes } } }
+  /api/v1/projects/{projectId}/sync/push:
+    post: { summary: Push local changes, responses: { '200': { description: Accepted changes and conflicts } } }
+  /api/v1/projects/{projectId}/sync/status:
+    get: { summary: Read synchronization cursor state, responses: { '200': { description: Sync status } } }
+  /api/v1/tasks/{taskId}:
+    get: { summary: Get task status, responses: { '200': { description: Task } } }
+  /api/v1/tasks/{taskId}/events:
+    get: { summary: Replay persisted task events, responses: { '200': { description: Events } } }
+  /api/v1/entitlements:
+    get: { summary: Current plan and entitlements, responses: { '200': { description: Entitlements } } }
+  /api/v1/entitlements/custom-model/access:
+    post: { summary: Check custom-service entitlement without request content, responses: { '200': { description: Access allowed } } }
+  /api/v1/subscriptions:
+    get: { summary: Current user's subscriptions, responses: { '200': { description: Subscriptions } } }
+  /api/v1/subscriptions/active:
+    get: { summary: Current user's active subscriptions, responses: { '200': { description: Active subscriptions } } }
+  /api/v1/subscriptions/progress:
+    get: { summary: Current user's subscription usage progress, responses: { '200': { description: Subscription progress } } }
+  /api/v1/subscriptions/summary:
+    get: { summary: Current user's subscription summary, responses: { '200': { description: Subscription summary } } }
+  /api/v1/usage:
+    get: { summary: Current monthly model usage, responses: { '200': { description: Usage } } }
+  /api/v1/billing/plans:
+    get: { summary: Subscription plans, responses: { '200': { description: Plans } } }
+  /api/v1/billing/orders:
+    get: { summary: Current user's orders, responses: { '200': { description: Orders } } }
+    post: { summary: Create an idempotent subscription order, responses: { '200': { description: Order } } }
+  /api/v1/billing/webhooks/{provider}:
+    post: { security: [], summary: Process a signed payment event, responses: { '200': { description: Accepted } } }
+  /api/v1/admin/overview:
+    get: { summary: Admin overview, responses: { '200': { description: Overview } } }
+  /api/v1/admin/users/{targetUserId}/plan:
+    patch: { summary: Assign or update a user's subscription plan, responses: { '204': { description: Updated } } }
+  /api/v1/admin/plans:
+    get: { summary: List all subscription plans for administrators, responses: { '200': { description: Plans } } }
+    post: { summary: Create a subscription plan, responses: { '200': { description: Created } } }
+  /api/v1/admin/plans/{planKey}:
+    patch: { summary: Update subscription plan configuration, responses: { '204': { description: Updated } } }
+  /api/v1/admin/billing/orders:
+    get: { summary: List subscription orders with pagination and filters, responses: { '200': { description: Orders } } }
+  /api/v1/admin/billing/orders/{orderId}/fulfill:
+    post: { summary: Manually fulfill a pending subscription order, responses: { '204': { description: Fulfilled } } }
+  /api/v1/admin/model-billing:
+    get: { summary: List per-model billing multipliers, responses: { '200': { description: Model billing rules } } }
+  /api/v1/admin/model-billing/{modelKey}:
+    put: { summary: Create or update a model billing multiplier, responses: { '200': { description: Saved rule } } }
+  /api/v1/admin/diagnostics:
+    get: { summary: Diagnostics without正文 or secret values, responses: { '200': { description: Diagnostics } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password, minLength: 8 }
+        displayName: { type: string }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    ApiError:
+      type: object
+      required: [code, message, requestId, timestamp]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string, format: uuid }
+        timestamp: { type: string, format: date-time }
+        details: { type: object, additionalProperties: true }

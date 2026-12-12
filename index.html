@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover：安全区变量可用；user-scalable=no：输入聚焦不触发自动缩放
+         （写作场景灾难）；interactive-widget=resizes-content：键盘弹起压缩布局而非遮盖 -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content"
+    />
+<title>AiWriter · 写作工作台</title>
+    <script src="./assets/agent-runtime.js"></script>
+    <script src="./frontend-bridge.js?v=20261019-slash-skill-picker"></script>
+
+    <script type="module" crossorigin src="/assets/index-CQbDFu4o.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/markdown-DhxcOGhS.js">
+    <link rel="modulepreload" crossorigin href="/assets/tiptap-BTSSCbLf.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-BTWymUla.css">
+    <link rel="stylesheet" crossorigin href="/assets/model-picker-v2.css">
+    <link rel="stylesheet" href="./assets/floating-dock.css">
+    <link rel="stylesheet" href="./assets/editor-workspace.css">
+    <link rel="stylesheet" href="./mode-controls.css">
+    <link rel="stylesheet" href="./parameter-controls.css">
+    <link rel="stylesheet" href="./prompt-plaza.css">
+    <link rel="stylesheet" href="./agent-console.css">
+    <style>.mem { display: none !important; } .editor__content, .editor__content .ProseMirror { cursor: text; }</style>
+  </head>
+
+  <body>
+    <!-- 独立于React：模块加载失败仍可显示错误和复制诊断，不依赖网络。 -->
+    <div id="mz-boot" role="status" aria-live="polite" aria-busy="true">
+      <div class="boot__brand" aria-hidden="true">W</div>
+      <h1 id="boot-title">AiWriter</h1>
+      <p id="boot-message">正在打开你的写作空间…</p>
+      <div id="boot-dots" class="boot__dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="boot-actions" hidden>
+        <button id="boot-retry" type="button">重新打开</button>
+        <button id="boot-copy" type="button">复制诊断信息</button>
+      </div>
+      <p id="boot-note" hidden>不会清除书稿或设置。诊断不含正文、账号或密钥。</p>
+      <textarea id="boot-diagnostic" readonly hidden aria-label="启动诊断信息"></textarea>
+    </div>
+    <div id="root"></div>
+    <script>/* ES5启动守卫：禁止import/构建转换依赖，须先于主模块。只复制白名单诊断，不上传。 */
+(function () {
+  "use strict";
+  // react-markdown依赖此ES2022 API；仅缺失时补齐，不修改新WebView的原生实现。
+  if (typeof Object.hasOwn !== "function") {
+    Object.defineProperty(Object, "hasOwn", { configurable: true, writable: true, value: function (value, key) {
+      if (value === null || value === undefined) throw new TypeError("Cannot convert undefined or null to object");
+      return Object.prototype.hasOwnProperty.call(Object(value), key);
+    } });
+  }
+  var box = document.getElementById("mz-boot");
+  if (!box) return;
+  var title = document.getElementById("boot-title");
+  var message = document.getElementById("boot-message");
+  var dots = document.getElementById("boot-dots");
+  var actions = document.getElementById("boot-actions");
+  var note = document.getElementById("boot-note");
+  var retryButton = document.getElementById("boot-retry");
+  var copyButton = document.getElementById("boot-copy");
+  var details = document.getElementById("boot-diagnostic");
+  var startedAt = Date.now(), stage = "assets", code = "", errorKind = "", busy = false, complete = false, fatal = false, retry = null, timer;
+  var messages = {
+    STARTUP_SLOW: "打开时间比平时长。可以继续等待，或复制诊断信息联系支持。",
+    ASSET_FAILED: "应用界面文件未能加载，请重新打开。",
+    SCRIPT_FAILED: "应用界面未能启动，请复制诊断信息联系支持。",
+    WEBVIEW_UNSUPPORTED: "手机的页面运行组件缺少必要能力。请复制诊断信息，我们会协助处理。",
+    LOCAL_DATA_FAILED: "暂时无法读取本地作品。书稿和设置未被清除，可以重试。",
+    NEW_BOOK_FAILED: "写作空间未能准备完成。可以重试，不会自动重复创建作品。",
+    RENDER_FAILED: "界面暂时无法打开。请复制诊断信息后重新打开应用。"
+  };
+  function text(value, limit) { return typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, limit) : ""; }
+  function environment() {
+    var native = {};
+    try { if (window.AiWriterStartupEnvironment) native = JSON.parse(window.AiWriterStartupEnvironment.read()); } catch (_) { /* UA仍可诊断 */ }
+    if (!native || typeof native !== "object") native = {};
+    var ua = navigator.userAgent || "";
+    var chrome = /(?:Chrome|Chromium)\/([0-9.]+)/.exec(ua);
+    var android = /Android ([0-9.]+)/.exec(ua);
+    return { platform: /Android/i.test(ua) ? "android" : "desktop", appVersion: text(native.appVersion, 32),
+      model: text(native.model, 80), manufacturer: text(native.manufacturer, 40),
+      android: text(native.android, 24) || (android ? android[1] : ""),
+      webviewPackage: text(native.webviewPackage, 100), webviewVersion: text(native.webviewVersion, 40),
+      chromium: chrome ? chrome[1] : "" };
+  }
+  function diagnostic() {
+    return JSON.stringify({ diagnostic: "aiwriter-startup-v1", environment: environment(), stage: stage,
+      code: code || "STARTING", errorKind: errorKind, elapsedSeconds: Math.floor((Date.now() - startedAt) / 1000),
+      bridge: { active: !!window.__AIWRITER_BACKEND__, install: text((window.localStorage && window.localStorage.getItem("aiwriter.bridge.install")) || "", 160), lastError: text((window.localStorage && window.localStorage.getItem("aiwriter.bridge.lastError")) || "", 1200), startupTrace: text((window.localStorage && window.localStorage.getItem("aiwriter.bridge.startupTrace")) || "", 200) },
+      capabilities: { promise: typeof Promise === "function", fetch: typeof window.fetch === "function",
+        resizeObserver: typeof window.ResizeObserver === "function", objectHasOwn: typeof Object.hasOwn === "function" } }, null, 2);
+  }
+  function buttons() {
+    retryButton.disabled = busy;
+    retryButton.textContent = busy ? "仍在处理中" : retry && !fatal ? "重试" : "重新打开";
+  }
+  function show(nextCode) {
+    code = nextCode;
+    box.hidden = false; title.textContent = nextCode === "STARTUP_SLOW" ? "正在准备写作空间" : "暂时没能打开 AiWriter";
+    message.textContent = messages[nextCode]; dots.hidden = true; actions.hidden = false; note.hidden = false;
+    box.setAttribute("aria-busy", "false"); buttons();
+  }
+  function arm() {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(function () { if (!complete && !fatal) show("STARTUP_SLOW"); }, 15000);
+  }
+  window.AiWriterBoot = {
+    stage: function (value) { if (complete || fatal) return; if (["frontend", "library", "new_book"].indexOf(value) !== -1) stage = value; arm(); },
+    begin: function (callback) {
+      if (complete || fatal) return;
+      retry = callback; busy = true; code = ""; actions.hidden = true; note.hidden = true; details.hidden = true;
+      dots.hidden = false; box.hidden = false; box.setAttribute("aria-busy", "true");
+      title.textContent = "AiWriter"; message.textContent = "正在打开你的写作空间…"; arm();
+    },
+    ready: function () {
+      busy = false; window.clearTimeout(timer);
+      if (fatal) { buttons(); return; }
+      complete = true; stage = "ready"; box.hidden = true;
+    },
+    fail: function (value) {
+      if (!Object.prototype.hasOwnProperty.call(messages, value)) value = "SCRIPT_FAILED";
+      if (value === "RENDER_FAILED" || value === "SCRIPT_FAILED" || value === "ASSET_FAILED" || value === "WEBVIEW_UNSUPPORTED") fatal = true;
+      else busy = false;
+      complete = false; window.clearTimeout(timer); show(value);
+      // Keep the desktop shell usable when the local library needs a retry.
+      if (value === "LOCAL_DATA_FAILED") {
+        window.setTimeout(function () { window.AiWriterBoot.ready(); }, 0);
+      }
+    },
+    diagnostic: diagnostic
+  };
+  retryButton.onclick = function () {
+    if (busy) return;
+    if (retry && !fatal) retry(); else window.location.reload();
+  };
+  function fallbackCopy(value) {
+    details.value = value; details.hidden = false; details.focus(); details.select();
+    try { if (document.execCommand("copy")) { copyButton.textContent = "诊断已复制"; return; } } catch (_) { /* 手动选择仍可用 */ }
+    copyButton.textContent = "请长按下方诊断文字复制";
+  }
+  copyButton.onclick = function () {
+    var value = diagnostic();
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try { navigator.clipboard.writeText(value).then(function () { copyButton.textContent = "诊断已复制"; }, function () { fallbackCopy(value); }); }
+      catch (_) { fallbackCopy(value); }
+    } else fallbackCopy(value);
+  };
+  // 同步异常/模块加载失败发生在React之前也可处理；不采集message、源码URL或作品内容。
+  window.addEventListener("error", function (event) {
+    if (complete || fatal) return;
+    if (event.target && event.target.tagName === "SCRIPT") { window.AiWriterBoot.fail("ASSET_FAILED"); return; }
+    if (event.target && event.target !== window) return;
+    var name = event.error && event.error.name;
+    errorKind = ["SyntaxError", "TypeError", "ReferenceError", "RangeError"].indexOf(name) !== -1 ? name : "Error";
+    window.AiWriterBoot.fail("SCRIPT_FAILED");
+  }, true);
+  window.addEventListener("unhandledrejection", function () { if (!complete) errorKind = "UnhandledPromise"; });
+  if (typeof Promise !== "function" || typeof window.fetch !== "function" || typeof Map !== "function" || typeof Symbol !== "function") {
+    window.AiWriterBoot.fail("WEBVIEW_UNSUPPORTED");
+  } else arm();
+}());
+</script>
+    <script src="./assets/floating-dock.js"></script>
+    <script src="./prompt-plaza.js"></script>
+    <script src="./mode-controls.js"></script>
+    <script src="./parameter-controls.js"></script>
+
+  </body>
+</html>

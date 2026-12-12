@@ -1,0 +1,42 @@
+# Environment and secrets
+.env
+.env.prod
+.env.local
+*.key
+*.pem
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build targets
+target/
+dist/
+web-dist/
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs and debug
+*.log
+.runtime-logs/
+*.pdb
+*.png.tmp
+*.tmp
+__pycache__/
+*.pyc
+
+# Test and coverage outputs
+coverage/
+.playwright-cli/
+output/

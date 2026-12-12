@@ -1,0 +1,67 @@
+{
+  "version": "1.0.0",
+  "name": "AiWriter Literary Quality Evaluation Dataset",
+  "description": "长篇网络小说 Agent 创作质量评估数据集，覆盖开篇抓人度、高潮战斗、人设对话、设定推进与悬疑反转五大典型场景",
+  "cases": [
+    {
+      "id": "wq-001",
+      "genre": "东方玄幻",
+      "sceneType": "黄金开篇",
+      "prompt": "写一段长篇玄幻小说的开篇第一章切入点：主角林渊身为青云宗杂役弟子，在暴雨夜清洗剑冢时偶得能洞悉万物气运的‘破妄神瞳’，要求突出压抑的反差感与瞬间的机缘觉醒。",
+      "rubric": {
+        "requiredElements": ["林渊", "青云宗", "剑冢", "破妄神瞳", "暴雨"],
+        "forbiddenTropes": ["嘴角勾起一抹弧度", "倒吸一口凉气", "宛如神明"],
+        "targetPacing": "FAST",
+        "minWordCount": 300
+      }
+    },
+    {
+      "id": "wq-002",
+      "genre": "赛博朋克科幻",
+      "sceneType": "高潮战斗",
+      "prompt": "写一段近未来赛博都市雨夜雨巷的高潮战斗：义体改造刺客‘幽影’遭遇暴恐机动队重型机甲围剿，利用高频振动短刃与光学迷彩突破重围，强调动作凌厉与工业机械感。",
+      "rubric": {
+        "requiredElements": ["幽影", "机甲", "光学迷彩", "振动短刃"],
+        "forbiddenTropes": ["宛如一头猛兽", "不禁", "整个人都不好了"],
+        "targetPacing": "TENSE",
+        "minWordCount": 350
+      }
+    },
+    {
+      "id": "wq-003",
+      "genre": "古典仙侠",
+      "sceneType": "人设对质",
+      "prompt": "写一段仙门师徒之间的情感对质戏：师尊‘苏清寒’发现了徒弟私藏魔道功法，徒弟为了拯救凡人小镇不得不破戒。展现两人的理念分歧，突出克制而隐忍的情绪张力，避免脸谱化狗血争吵。",
+      "rubric": {
+        "requiredElements": ["苏清寒", "魔道", "凡人", "规训"],
+        "forbiddenTropes": ["咆哮道", "邪魅一笑", "撕心裂肺"],
+        "targetPacing": "MODERATE",
+        "minWordCount": 300
+      }
+    },
+    {
+      "id": "wq-004",
+      "genre": "都市异能",
+      "sceneType": "世界观伏笔",
+      "prompt": "主角在旧货古玩市场偶然触碰一块看似普通的‘残缺怀表’，却发现整个街道的时间在每逢整点会悄然倒退三秒，只有他能察觉这一异常。侧面揭示‘时间回廊’世界观法则。",
+      "rubric": {
+        "requiredElements": ["怀表", "时间", "三秒", "古玩市场"],
+        "forbiddenTropes": ["周遭的空气仿佛凝固", "宛如坠入冰窟"],
+        "targetPacing": "MYSTERIOUS",
+        "minWordCount": 300
+      }
+    },
+    {
+      "id": "wq-005",
+      "genre": "西幻史诗",
+      "sceneType": "决战前夕",
+      "prompt": "凛冬要塞破城前夜，老守备军团长与年轻掌旗官在城垛巡查。城外是遮天蔽日的霜巨人大军，城内士兵在篝火旁写家书。描写绝境中的坚守与人性微光。",
+      "rubric": {
+        "requiredElements": ["凛冬要塞", "霜巨人", "家书", "城垛"],
+        "forbiddenTropes": ["宛如战神", "嘴角泛起冷笑"],
+        "targetPacing": "SOLEMN",
+        "minWordCount": 320
+      }
+    }
+  ]
+}

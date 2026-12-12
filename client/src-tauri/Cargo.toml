@@ -1,0 +1,35 @@
+[package]
+name = "aiwriter-client"
+version = "2.2.0"
+description = "AiWriter local-first desktop client"
+authors = ["AiWriter"]
+edition = "2021"
+
+[lib]
+name = "aiwriter_client_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["devtools"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+dirs = "6"
+keyring = { version = "3", features = ["windows-native"] }
+rfd = "0.15"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "z"
+strip = true
+

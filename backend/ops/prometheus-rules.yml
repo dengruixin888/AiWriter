@@ -1,0 +1,24 @@
+groups:
+  - name: aiwriter-backend
+    rules:
+      - alert: AiWriterBackendDown
+        expr: up{job="aiwriter-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: AiWriter backend is down
+      - alert: AiWriterHttp5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{application="aiwriter-backend",status=~"5.."}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: AiWriter backend is returning elevated 5xx responses
+      - alert: AiWriterLlmUpstreamErrors
+        expr: sum(rate(http_server_requests_seconds_count{application="aiwriter-backend",uri=~"/api/v1/llm/.*",status=~"5.."}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: AiWriter model upstream errors are elevated
