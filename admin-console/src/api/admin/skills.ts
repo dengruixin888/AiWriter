@@ -12,7 +12,6 @@ export interface SkillListItem {
   enabled: boolean
   archivedAt: string | null
   version: number
-  projectCount: number
   bundleType: 'FLAT' | 'BUNDLE'
   sourcePath: string | null
   moduleCount: number
@@ -101,13 +100,6 @@ export interface SkillImportPreview {
   status: string
 }
 
-export interface SkillProject {
-  id: string
-  title: string
-  enabled: boolean
-  overridden: boolean
-}
-
 export interface SkillPage {
   items: SkillListItem[]
   total: number
@@ -193,24 +185,6 @@ export const skillsAdminApi = {
   async restore(id: string): Promise<SkillDetail> {
     const { data } = await apiClient.post<SkillDetail>(`${root}/${encodeURIComponent(id)}/restore`)
     return data
-  },
-  async projects(): Promise<SkillProject[]> {
-    const { data } = await apiClient.get<SkillProject[]>(`${root}/projects`)
-    return data
-  },
-  async skillProjects(id: string): Promise<SkillProject[]> {
-    const { data } = await apiClient.get<SkillProject[]>(`${root}/${encodeURIComponent(id)}/projects`)
-    return data
-  },
-  async setProjectEnabled(id: string, projectId: string, enabled: boolean): Promise<SkillProject> {
-    const { data } = await apiClient.put<SkillProject>(
-      `${root}/${encodeURIComponent(id)}/projects/${encodeURIComponent(projectId)}`,
-      { enabled },
-    )
-    return data
-  },
-  async clearProjectEnabled(id: string, projectId: string): Promise<void> {
-    await apiClient.delete(`${root}/${encodeURIComponent(id)}/projects/${encodeURIComponent(projectId)}`)
   },
 }
 

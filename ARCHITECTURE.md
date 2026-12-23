@@ -1,31 +1,23 @@
-# AiWriter Local-First Architecture
+# AiWriter runtime architecture
 
-## Runtime split
+`cd client` and `npm run dev` build a private staged copy of the recovered writing UI and serve `web-dist` on loopback, starting at port 4173. `npm run stage:web` builds the same files for Tauri. The repository root contains private configuration and is unsuitable as a document root.
 
-- `AiWriter.exe`: React/Tauri UI, local Agent ReAct loop, local file cache, local Skill registry, direct custom-provider calls, and sync queue.
-- `backend/`: Spring Boot control plane for accounts, subscriptions, custom-service entitlement checks, sync, backup, Skill catalog, and admin APIs. Model prompts, manuscript context, and provider API keys stay on the desktop and are sent directly to the user-configured provider.
-- `admin-console/`: the single admin console for the current API. The Skill Plaza is served at `http://127.0.0.1:5174/admin/plugins` and the Prompt Plaza at `http://127.0.0.1:5174/admin/prompts`.
+## Local edition
 
-## Modes
+`index.html` loads the Agent runtime and local adapter before `frontend-bridge.js`. The adapter selects native Tauri commands on Windows and IndexedDB in a browser. The bridge routes writing, model, and account commands. The staged editor flushes both panes before archiving. The local edition disables platform billing, built-in inference, regular cloud sync and automatic version requests. Explicit use of an online provider or a catalog can make network requests.
 
-1. Custom service: client stores `baseUrl`, model, and API key locally; before remote calls it posts an empty request to `/api/v1/entitlements/custom-model/access`, then sends model requests directly to the configured OpenAI-compatible service.
-2. Local model: client can target an Ollama/llama.cpp OpenAI-compatible endpoint on localhost without a remote entitlement request.
+The browser store uses one metadata record per book, separate text records keyed by book and revision, separate session records, and a local backup store. IndexedDB upgrades v1 data in a single transaction. The Windows host manages manuscripts as Markdown and TXT with a sibling `.aiwriter` metadata directory. `book-archive.ts` validates ZIP manifests, checks content digests and restores as new books. Native imports stage files under a unique hidden directory before publication.
 
-## Local-first data flow
+Configured providers receive the conversation and relevant local material, including confirmed memories and selected world references. The browser keeps secrets in session storage. The desktop uses Credential Manager. The 12-round Agent loop runs through the bridge. Use `npm run test:local-edition` to exercise the staged entry points.
 
-File edits are written to the client cache first. The sync bridge sends changes to `/api/v1/projects/{projectId}/sync/push` and reads remote changes through `/sync/pull`. A server revision conflict stays local and can be materialized as a `.conflict-<device>.md` copy by the client.
+## Connected services
 
-## Local development
+The Spring Boot service uses PostgreSQL and Flyway. Direct VFS mutations and accepted sync changes share a project cursor and file history. Exports read the same file table. V42 backfills prior sync-only text and records current VFS content missing from the journal. Encrypted server backups require an explicit nonempty file list.
 
-```powershell
-cd backend
-docker compose up -d postgres
-mvn spring-boot:run
+The Vue admin application uses the site root and `/api/v1` on the same origin. Nginx serves Vite assets under `/assets/` and routes deep links to `/index.html`. See [deployment](docs/OVERSEAS_DEPLOYMENT.md) for the TLS overlay, account bootstrap and the opt-in billing contract.
 
-# writing UI preview
-cd ..
-python -m http.server 4173 --directory .
-```
+## Runtime validation
 
-Open `http://127.0.0.1:4173/` for the writing UI, `http://127.0.0.1:5174/admin/plugins` for the Skill Plaza, and `http://127.0.0.1:5174/admin/prompts` for the Prompt Plaza.
-The desktop app is built only from `client/web-dist` via `client/src-tauri/`.
+Set `AIWRITER_PROFILE_DIR` to an absolute directory to give a desktop process its own library preferences, WebView2 data, and credential namespace. An empty profile starts with no selected library. Leave it unset for the standard desktop profile. The file picker can still select an existing library, so use a separate book directory for testing.
+
+In the connected browser client, edits are queued by project and path with a stable change ID. The next project open or manual upload retries unsent changes. A pull leaves a conflicting local edit pending and preserves incoming text in a separate copy. Explicitly saving the merged document queues a new change. The local free edition continues to use its on-device library and ZIP backups.

@@ -4,6 +4,10 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::app_environment,
+            commands::book_archive::local_backup_write,
+            commands::book_archive::local_backup_read,
+            commands::book_archive::local_backup_export,
+            commands::book_archive::local_library_import_books,
             commands::emit_model_catalog_updated,
             commands::local_secret_get,
             commands::local_secret_set,

@@ -4,10 +4,10 @@
  */
 
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { pages, useAccess } from '@/api/admin/studio'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
-import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
@@ -276,49 +276,46 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/purchase',
     name: 'PurchaseSubscription',
-    component: () => import('@/views/user/PaymentView.vue'),
+    component: () => import('@/views/user/AiWriterPurchaseView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Purchase Subscription',
-      titleKey: 'nav.buySubscription',
+      title: '会员与积分',
       descriptionKey: 'purchase.description',
-      requiresPayment: true
+      requiresPayment: false
     }
   },
   {
     path: '/orders',
     name: 'OrderList',
-    component: () => import('@/views/user/UserOrdersView.vue'),
+    component: () => import('@/views/user/AiWriterOrdersView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
       title: 'My Orders',
       titleKey: 'nav.myOrders',
-      requiresPayment: true
+      requiresPayment: false
     }
   },
   {
     path: '/payment/qrcode',
     name: 'PaymentQRCode',
-    component: () => import('@/views/user/PaymentQRCodeView.vue'),
+    component: () => import('@/views/user/AiWriterPaymentOrderView.vue'),
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Payment',
-      titleKey: 'payment.qr.scanToPay',
-      requiresPayment: true
+      title: '支付订单',
+      requiresPayment: false
     }
   },
   {
     path: '/payment/result',
     name: 'PaymentResult',
-    component: () => import('@/views/user/PaymentResultView.vue'),
+    component: () => import('@/views/user/AiWriterPaymentOrderView.vue'),
     meta: {
-      requiresAuth: false,
+      requiresAuth: true,
       requiresAdmin: false,
-      title: 'Payment Result',
-      titleKey: 'payment.result.success',
+      title: '支付订单',
       requiresPayment: false
     }
   },
@@ -378,18 +375,12 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/dashboard',
     redirect: '/admin/ops'
   },
-  {
-    path: '/admin/ops',
-    name: 'AdminOps',
-    component: () => import('@/views/admin/AiWriterResourceView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: true,
-      title: '任务监控',
-      titleKey: 'admin.ops.title',
-      descriptionKey: 'admin.ops.description', aiwriterResource: 'tasks', description: '查看 Chat 与 Agent 任务状态、错误码和执行时间。'
-    }
-  },
+  ...pages.filter(([path], index) => index < 8 || path === 'payment').map(([path,title]) => ({
+    path: '/admin/'+path,
+    name: path==='ops'?'AdminOps':'Studio-'+path,
+    component: () => import('@/views/admin/studio/StudioView.vue'),
+    meta: { requiresAuth:true, requiresAdmin:true, title, studio:path }
+  })),
   {
     path: '/admin/audit-logs',
     name: 'AdminAuditLogs',
@@ -426,7 +417,7 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/channels/monitor',
     redirect: '/admin/dashboard'
   },
-  { path: '/admin/models', redirect: '/admin/ops' },
+
   { path: '/admin/accounts', redirect: '/admin/subscriptions' },
   { path: '/monitor', redirect: '/dashboard' },
   {
@@ -436,8 +427,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
-      title: '订阅与套餐',
-      titleKey: 'admin.subscriptions.title',
+      title: '会员权益',
       descriptionKey: 'admin.subscriptions.description', aiwriterResource: 'plans', description: '查看统一免费会员和自定义服务资格。'
     }
   },
@@ -450,7 +440,7 @@ const routes: RouteRecordRaw[] = [
       requiresAdmin: true,
       title: '技能广场',
       titleKey: 'admin.plugins.title',
-      descriptionKey: 'admin.plugins.description', aiwriterResource: 'skills', description: '管理可复用写作技能、版本和作品启用范围。'
+      descriptionKey: 'admin.plugins.description', aiwriterResource: 'skills', description: '管理可复用写作技能与版本。'
     }
   },
   {
@@ -463,7 +453,7 @@ const routes: RouteRecordRaw[] = [
       title: '提示词广场',
       titleKey: 'admin.prompts.title',
       descriptionKey: 'admin.prompts.description',
-      description: '管理可复用提示词、版本和作品发放范围。'
+      description: '管理可复用提示词与版本。'
     }
   },
   {
@@ -781,16 +771,12 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (requiresAdmin && authStore.isAdmin) {
-    const adminComplianceStore = useAdminComplianceStore()
-    if (!adminComplianceStore.initialized) {
-      try {
-        await adminComplianceStore.fetchStatus()
-      } catch (error) {
-        const err = error as { status?: number; code?: string; metadata?: Record<string, string> }
-        if (err.status === 423 && err.code === 'ADMIN_COMPLIANCE_ACK_REQUIRED') {
-          adminComplianceStore.requireAcknowledgement(err.metadata)
-        }
-      }
+    const access = useAccess()
+    await access.load(String(authStore.user?.id))
+    const page = pages.find(([path]) => to.path === '/admin/'+path)
+    if (to.path !== '/admin/ops' && (!access.data || (page && !access.can(page[2])))) {
+      next('/admin/ops')
+      return
     }
   }
 

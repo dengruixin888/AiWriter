@@ -1,0 +1,19 @@
+{
+  "schema": "aiwriter-study-tracker-v1",
+  "timezone": "Asia/Singapore",
+  "checked_at": "2026-12-16T17:27:06.190772+08:00",
+  "current_date": "2026-12-16",
+  "status": "not_started",
+  "start_date": null,
+  "deadline": null,
+  "natural_day": null,
+  "course_length_days": 30,
+  "learning_dates": [],
+  "learning_date_count": 0,
+  "course_learning_dates": [],
+  "course_learning_date_count": 0,
+  "gap_dates_unknown": [],
+  "gap_count_unknown": 0,
+  "opened_dates": [],
+  "event_count": 1
+}

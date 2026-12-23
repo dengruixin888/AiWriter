@@ -58,9 +58,10 @@ watch(
   { deep: true }
 )
 
-// Watch for authentication state and manage subscription data + announcements
+// The writer admin console has no personal subscriptions or announcement feed.
+const userSession = computed(() => authStore.isAuthenticated && !authStore.isAdmin)
 function onVisibilityChange() {
-  if (document.visibilityState === 'visible' && authStore.isAuthenticated) {
+  if (document.visibilityState === 'visible' && userSession.value) {
     announcementStore.fetchAnnouncements()
   }
 }
@@ -81,7 +82,7 @@ function startSubscriptionSync() {
 }
 
 watch(subscriptionFeatureEnabled, (enabled) => {
-  if (!authStore.isAuthenticated) return
+  if (!userSession.value) return
   if (enabled) {
     startSubscriptionSync()
   } else {
@@ -90,15 +91,9 @@ watch(subscriptionFeatureEnabled, (enabled) => {
 })
 
 watch(
-  () => authStore.isAuthenticated,
-  (isAuthenticated, oldValue) => {
-    if (isAuthenticated) {
-      if (authStore.isAdmin) {
-        adminComplianceStore.fetchStatus().catch((error) => {
-          console.error('Failed to fetch admin compliance status:', error)
-        })
-      }
-
+  userSession,
+  (active, oldValue, onCleanup) => {
+    if (active) {
       // User logged in: preload subscriptions and start polling (skipped when the
       // subscription feature is switched off; see the flag watcher below)
       if (subscriptionFeatureEnabled.value) {
@@ -108,7 +103,8 @@ watch(
       // Announcements: new login vs page refresh restore
       if (oldValue === false) {
         // New login: delay 3s then force fetch
-        setTimeout(() => announcementStore.fetchAnnouncements(true), 3000)
+        const timer = setTimeout(() => announcementStore.fetchAnnouncements(true), 3000)
+        onCleanup(() => clearTimeout(timer))
       } else {
         // Page refresh restore (oldValue was undefined)
         announcementStore.fetchAnnouncements()
@@ -117,19 +113,21 @@ watch(
       // Register visibility change listener
       document.addEventListener('visibilitychange', onVisibilityChange)
     } else {
-      // User logged out: clear data and stop polling
       subscriptionStore.clear()
       announcementStore.reset()
-      adminComplianceStore.reset()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   },
   { immediate: true }
 )
 
+watch(() => authStore.isAuthenticated, signedIn => {
+  if (!signedIn) adminComplianceStore.reset()
+})
+
 // Route change trigger (throttled by store)
 router.afterEach(() => {
-  if (authStore.isAuthenticated) {
+  if (userSession.value) {
     announcementStore.fetchAnnouncements()
   }
 })
@@ -165,6 +163,6 @@ onMounted(async () => {
   <NavigationProgress />
   <RouterView />
   <Toast />
-  <AnnouncementPopup />
+  <AnnouncementPopup v-if="userSession" />
   <AdminComplianceDialog />
 </template>

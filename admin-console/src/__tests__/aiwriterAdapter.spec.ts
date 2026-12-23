@@ -22,10 +22,11 @@ describe('AiWriter adapter', () => {
     expect(result.user.email).toBe('admin@example.com')
   })
 
-  it('provides dashboard stats shape expected by the copied UI', () => {
+  it('keeps overview totals while excluding private project and backup counts', () => {
     const result = normalizeAiWriterOverview({ users: 3, projects: 4, tasks: 5, backups: 6 })
-    expect(result.stats.total_users).toBe(3)
-    expect(result.projects).toBe(4)
+    expect(result.stats).toMatchObject({ total_users: 3, total_requests: 5, projects: 0, backups: 0 })
+    expect(result.projects).toBe(0)
+    expect(result.backups).toBe(0)
     expect(result.trend).toEqual([])
   })
 

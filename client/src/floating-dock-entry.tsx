@@ -1,10 +1,7 @@
 import { createRoot } from "react-dom/client";
 import {
   IconBook2,
-  IconBrain,
   IconBulb,
-  IconDatabase,
-  IconFeather,
   IconSettings,
 } from "@tabler/icons-react";
 import { FloatingDock, type FloatingDockItem } from "./floating-dock";
@@ -22,6 +19,18 @@ function syncAccountAnchor(source: HTMLElement, avatar: HTMLElement) {
 }
 
 function goHome() {
+  const returnButton =
+    document.querySelector<HTMLElement>('.header__icon-btn[aria-label="返回"]') ??
+    document.querySelector<HTMLElement>('.mshell__iconbtn[aria-label="返回"]');
+  if (returnButton) {
+    returnButton.click();
+    return;
+  }
+  const newSession = document.querySelector<HTMLElement>('.srail__entry[aria-label="新会话"]');
+  if (newSession) {
+    newSession.click();
+    return;
+  }
   const session =
     document.querySelector<HTMLElement>(".srail__card.is-active .srail__card-main") ??
     document.querySelector<HTMLElement>(".srail__card .srail__card-main");
@@ -35,30 +44,9 @@ function goHome() {
 function items(): FloatingDockItem[] {
   return [
     { title: "首页", icon: <img src="/assets/icon-home.svg" alt="" />, onClick: goHome },
-    {
-      title: "世界观向量库",
-      icon: <IconDatabase size={20} stroke={1.8} />,
-      onClick: () => window.dispatchEvent(new Event("aiwriter:open-world-vector")),
-    },
-    {
-      title: "项目长期记忆",
-      icon: <IconBrain size={20} stroke={1.8} />,
-      onClick: () => {
-        window.dispatchEvent(new Event("aiwriter:open-memory-cards"));
-        window.dispatchEvent(new Event("aiwriter:open-project-memory"));
-      },
-    },
-    {
-      title: "程序记忆",
-      icon: <IconFeather size={20} stroke={1.8} />,
-      onClick: () => {
-        window.dispatchEvent(new Event("aiwriter:open-style-rules"));
-        window.dispatchEvent(new Event("aiwriter:open-procedural-memory"));
-      },
-    },
+    { title: "目录栏", icon: <IconBook2 size={20} />, onClick: () => clickFirst('.header__icon-btn[aria-label*="目录栏"]') },
     { title: "技能广场", icon: <img src="/assets/icon-skill.svg" alt="" />, onClick: () => clickFirst('.librail__plaza') },
     { title: "提示词广场", icon: <IconBulb size={20} />, onClick: () => window.dispatchEvent(new Event("aiwriter:open-prompt-plaza")) },
-    { title: "目录栏", icon: <IconBook2 size={20} />, onClick: () => clickFirst('.header__icon-btn[aria-label*="目录栏"]') },
     { title: "设置", icon: <IconSettings size={20} />, onClick: () => clickFirst('.header__icon-btn[aria-label="设置"]') },
   ];
 }
@@ -83,6 +71,12 @@ function hideObsoleteEntries() {
   document.querySelectorAll<HTMLElement>(".librail__plaza").forEach((source) => {
     const bar = source.closest<HTMLElement>(".librail__topbar");
     if (bar && bar.style.display !== "none") bar.style.setProperty("display", "none");
+  });
+  const removedSettings = new Set(["用量", "Agent伴写与安全", "语音", "编辑区 AI", "更多功能"]);
+  document.querySelectorAll<HTMLElement>(".set__nav button, .set-mig-nav button, [role='dialog'] button").forEach((button) => {
+    if (removedSettings.has(button.textContent?.trim() || "")) {
+      button.remove();
+    }
   });
 }
 

@@ -26,6 +26,12 @@ if ($LASTEXITCODE -ne 0) { throw "File tree numeric sort test failed" }
 npm run test:bridge
 if ($LASTEXITCODE -ne 0) { throw "Bridge contract test failed" }
 
+npm run test:local-edition
+if ($LASTEXITCODE -ne 0) { throw "Local archive and preview tests failed" }
+
+npm run test:writing-eval
+if ($LASTEXITCODE -ne 0) { throw "Writing evaluation workflow tests failed" }
+
 npm run check:user-frontend
 if ($LASTEXITCODE -ne 0) { throw "User frontend check failed" }
 

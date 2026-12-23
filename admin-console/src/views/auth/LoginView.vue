@@ -1,8 +1,9 @@
 <template>
   <AuthLayout>
-    <div class="space-y-6">
+    <div class="login-panel">
       <!-- Title -->
-      <div class="text-center">
+      <div class="login-heading">
+        <span class="login-kicker">账户登录 / SIGN IN</span>
         <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
           {{ t('auth.welcomeBack') }}
         </h2>
@@ -10,8 +11,9 @@
           {{ t('auth.signInToAccount') }}
         </p>
       </div>
+      <p v-if="errorMessage" class="login-error" role="alert">{{ errorMessage }}</p>
       <!-- Login Form -->
-      <form @submit.prevent="handleLogin" class="space-y-5">
+      <form @submit.prevent="handleLogin" class="login-form">
         <!-- Email Input -->
         <div>
           <label for="email" class="input-label">
@@ -31,11 +33,14 @@
               :disabled="authActionDisabled"
               class="input pl-11"
               :class="{ 'input-error': errors.email }"
+              :aria-invalid="Boolean(errors.email)"
+              :aria-describedby="errors.email ? 'login-email-error' : undefined"
               :placeholder="t('auth.emailPlaceholder')"
             />
           </div>
         </div>
 
+        <p v-if="errors.email" id="login-email-error" class="login-field-error">{{ errors.email }}</p>
         <!-- Password Input -->
         <div>
           <label for="password" class="input-label">
@@ -54,11 +59,15 @@
               :disabled="authActionDisabled"
               class="input pl-11 pr-11"
               :class="{ 'input-error': errors.password }"
+              :aria-invalid="Boolean(errors.password)"
+              :aria-describedby="errors.password ? 'login-password-error' : undefined"
               :placeholder="t('auth.passwordPlaceholder')"
             />
             <button
               type="button"
               @click="showPassword = !showPassword"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              :aria-pressed="showPassword"
               :disabled="authActionDisabled"
               class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
             >
@@ -66,7 +75,8 @@
               <Icon v-else name="eye" size="md" />
             </button>
           </div>
-          <div class="mt-1 flex items-center justify-between">
+          <p v-if="errors.password" id="login-password-error" class="login-field-error">{{ errors.password }}</p>
+          <div class="mt-3 flex items-center justify-between">
             <span></span>
             <router-link
               v-if="passwordResetEnabled && !backendModeEnabled"
@@ -734,6 +744,8 @@ function handle2FACancel(): void {
 </script>
 
 <style scoped>
+.login-panel{display:grid;gap:29px}.login-heading{display:grid;gap:7px}.login-kicker{font-size:10px;letter-spacing:2px;color:var(--auth-accent,#b75b35);margin-bottom:9px}.login-heading h2{font-family:Georgia,"Songti SC","Noto Serif SC",serif;font-weight:500}.login-heading p{font-size:13px;line-height:1.8}.login-form{display:grid;gap:23px}.login-error{border:1px solid #e8c3b5;border-left:3px solid #b75b35;background:#b75b350a;color:#a04d32;padding:13px 15px;font-size:12px;line-height:1.7}.login-field-error{font-size:11px;color:#b94c43;margin-top:7px}.login-form>button[type=submit]{justify-content:space-between;padding:0 18px;margin-top:6px}.login-form>button[type=submit] :deep(svg){margin-right:auto}.login-form>button[type=submit]::after{content:'→';font-size:18px;margin-left:auto}.login-form>button[type=submit]:disabled::after{opacity:.5}
+
 .fade-enter-active,
 .fade-leave-active {
   transition: all 0.3s ease;

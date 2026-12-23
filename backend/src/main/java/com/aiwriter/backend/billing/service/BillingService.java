@@ -6,7 +6,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -26,6 +26,10 @@ public class BillingService {
     private final AuditService auditService;
     private final String webhookSecret;
     private final String afdianToken;
+    private final boolean enabled;
+    private final String checkoutUrl;
+    @Autowired(required = false)
+    private PaymentProviderService paymentProviders;
     private static final java.util.regex.Pattern EMAIL_PATTERN = java.util.regex.Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
 
     @Autowired
@@ -34,7 +38,11 @@ public class BillingService {
             ObjectMapper mapper,
             AuditService auditService,
             @Value("${aiwriter.billing.webhook-secret:${AIWRITER_BILLING_WEBHOOK_SECRET:}}") String webhookSecret,
-            @Value("${aiwriter.billing.afdian-token:${AIWRITER_AFDIAN_TOKEN:}}") String afdianToken) {
+            @Value("${aiwriter.billing.afdian-token:${AIWRITER_AFDIAN_TOKEN:}}") String afdianToken,
+            @Value("${aiwriter.billing.enabled:false}") boolean enabled,
+            @Value("${aiwriter.billing.checkout-url:}") String checkoutUrl) {
+        this.enabled = enabled;
+        this.checkoutUrl = checkoutUrl == null ? "" : checkoutUrl.trim();
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.auditService = auditService;
@@ -42,22 +50,27 @@ public class BillingService {
         this.afdianToken = afdianToken == null ? "" : afdianToken.trim();
     }
 
-    public BillingService(
-            JdbcTemplate jdbc,
-            ObjectMapper mapper,
-            AuditService auditService,
-            String webhookSecret) {
-        this(jdbc, mapper, auditService, webhookSecret, "");
+    private void requireEnabled() {
+        if (!enabled) throw new ApiException("BILLING_DISABLED", "Billing is disabled", HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     @Transactional
     public Map<String, Object> createOrder(UUID userId, String planKey, String provider, String idempotencyKey) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+        if (paymentProviders != null) throw ApiException.badRequest("LEGACY_CHECKOUT_DISABLED", "请使用新的支付订单接口");
+        requireEnabled();
+        if (!checkoutUrl.startsWith("https://") || webhookSecret.isBlank()) {
+            throw new ApiException("CHECKOUT_UNAVAILABLE", "Checkout is not configured", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 180) {
             throw ApiException.badRequest("IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key header is required");
         }
         String cleanProvider = (provider == null || provider.isBlank()) ? "wechat" : provider.trim().toLowerCase();
 
-        // Check if existing order for this idempotency key exists
+        if (!cleanProvider.matches("[a-z0-9_-]{1,40}") || cleanProvider.equals("afdian")) {
+            throw ApiException.badRequest("INVALID_PROVIDER", "Invalid checkout provider");
+        }
+        jdbc.queryForObject("select id from app_user where id = ? for update", UUID.class, userId);
+        // Serialize concurrent retries for the same account.
         List<Map<String, Object>> existing = jdbc.query(
                 "select id, user_id, plan_id, provider, status, amount_minor, currency, checkout_url, created_at from subscription_order where user_id = ? and idempotency_key = ?",
                 (rs, rowNum) -> {
@@ -73,16 +86,21 @@ public class BillingService {
                     return item;
                 }, userId, idempotencyKey);
         if (!existing.isEmpty()) {
-            return existing.get(0);
+            var prior = getOrder(userId, (UUID) existing.getFirst().get("order_id"));
+            if (prior.get("product_id")!=null || !Objects.equals(prior.get("plan_key"), planKey) || !Objects.equals(prior.get("provider"), cleanProvider)) {
+                throw ApiException.conflict("IDEMPOTENCY_CONFLICT", "Idempotency key is already used for a different order");
+            }
+            return prior;
         }
 
-        // Fetch plan
+        // Snapshot the entitlement at checkout, independent of later price changes.
         List<Map<String, Object>> plans = jdbc.query(
-                "select id, plan_key, name, price_minor, currency from subscription_plan where plan_key = ? and enabled = true",
+                "select id, plan_key, name, price_minor, currency, monthly_points from subscription_plan where plan_key = ? and enabled = true for share",
                 (rs, rowNum) -> Map.of(
                         "id", (UUID) rs.getObject("id"),
                         "plan_key", rs.getString("plan_key"),
                         "name", rs.getString("name"),
+                        "grant",rs.getLong("monthly_points"),
                         "price_minor", rs.getInt("price_minor"),
                         "currency", rs.getString("currency")
                 ), planKey);
@@ -96,15 +114,9 @@ public class BillingService {
         String currency = (String) plan.get("currency");
 
         UUID orderId = UUID.randomUUID();
-        // Generate simulated or real checkout/QR URL based on provider
-        String checkoutUrl;
-        if ("wechat".equalsIgnoreCase(cleanProvider)) {
-            checkoutUrl = "weixin://wxpay/bizpayurl?pr=aiwriter_" + orderId;
-        } else if ("alipay".equalsIgnoreCase(cleanProvider)) {
-            checkoutUrl = "https://openapi.alipay.com/gateway.do?order_id=" + orderId;
-        } else {
-            checkoutUrl = "https://checkout.aiwriter.com/pay/" + orderId;
-        }
+        if (amountMinor <= 0) throw ApiException.badRequest("PLAN_NOT_FOR_SALE", "Set the plan price before accepting orders");
+        String checkoutUrl = UriComponentsBuilder.fromHttpUrl(this.checkoutUrl)
+                .queryParam("order_id", orderId).queryParam("provider", cleanProvider).build().toUriString();
 
         jdbc.update(
                 "insert into subscription_order (id, user_id, plan_id, provider, idempotency_key, status, amount_minor, currency, checkout_url, created_at, updated_at) " +
@@ -113,6 +125,8 @@ public class BillingService {
         );
 
         Map<String, Object> response = new LinkedHashMap<>();
+        jdbc.update("update subscription_order set grant_points=? where id=?",plan.get("grant"),orderId);
+        response.put("id",orderId);
         response.put("order_id", orderId);
         response.put("user_id", userId);
         response.put("plan_key", planKey);
@@ -127,14 +141,20 @@ public class BillingService {
     }
 
     public Map<String, Object> getOrder(UUID userId, UUID orderId) {
+        requireEnabled();
         List<Map<String, Object>> orders = jdbc.query(
-                "select o.id, o.user_id, o.provider, o.status, o.amount_minor, o.currency, o.checkout_url, o.paid_at, o.created_at, p.plan_key, p.name as plan_name " +
-                        "from subscription_order o join subscription_plan p on p.id = o.plan_id " +
+                "select o.id, o.user_id, o.provider, o.status, o.amount_minor, o.currency, o.checkout_url, o.paid_at, o.created_at, o.grant_points, o.refund_requested_at, p.plan_key, p.name as plan_name,product.product_key,o.product_id " +
+                        "from subscription_order o join subscription_plan p on p.id = o.plan_id left join point_product product on product.id=o.product_id " +
                         "where o.id = ? and o.user_id = ?",
                 (rs, rowNum) -> {
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("order_id", rs.getObject("id"));
                     item.put("user_id", rs.getObject("user_id"));
+                    item.put("id",rs.getObject("id"));
+                    item.put("product_id",rs.getObject("product_id"));
+                    item.put("product_key",rs.getString("product_key"));
+                    item.put("grant_points",rs.getLong("grant_points"));
+                    item.put("refund_requested_at",rs.getObject("refund_requested_at"));
                     item.put("plan_key", rs.getString("plan_key"));
                     item.put("plan_name", rs.getString("plan_name"));
                     item.put("provider", rs.getString("provider"));
@@ -142,6 +162,7 @@ public class BillingService {
                     item.put("amount_minor", rs.getInt("amount_minor"));
                     item.put("currency", rs.getString("currency"));
                     item.put("checkout_url", rs.getString("checkout_url"));
+                    item.put("code_url", rs.getString("checkout_url"));
                     item.put("paid_at", rs.getObject("paid_at"));
                     item.put("created_at", rs.getObject("created_at"));
                     return item;
@@ -155,16 +176,15 @@ public class BillingService {
 
     @Transactional
     public Map<String, Object> processWebhook(String provider, String rawBody, String signatureHeader, Map<String, Object> payload) {
-        // 1. Verify signature if webhook secret is configured
-        if (!webhookSecret.isEmpty()) {
-            verifySignature(rawBody, signatureHeader);
-        }
+        requireEnabled();
+        if (webhookSecret.isEmpty()) throw new ApiException("WEBHOOK_DISABLED", "Webhook is disabled", HttpStatus.SERVICE_UNAVAILABLE);
+        verifySignature(rawBody, signatureHeader);
 
         String eventId = (String) payload.get("eventId");
         String orderIdStr = (String) payload.get("orderId");
         String status = (String) payload.get("status");
 
-        if (eventId == null || orderIdStr == null || status == null) {
+        if (eventId == null || eventId.isBlank() || eventId.length() > 180 || orderIdStr == null || status == null || !Set.of("PAID", "FAILED", "CANCELLED", "REFUNDED").contains(status)) {
             throw ApiException.badRequest("INVALID_WEBHOOK_PAYLOAD", "eventId, orderId, and status are required");
         }
 
@@ -175,7 +195,7 @@ public class BillingService {
             throw ApiException.badRequest("INVALID_ORDER_ID", "orderId is not a valid UUID");
         }
 
-        // 2. Check if payment event has already been processed (Idempotency)
+        lockEvent(provider, eventId);
         Integer eventCount = jdbc.queryForObject(
                 "select count(*) from payment_event where provider = ? and provider_event_id = ?",
                 Integer.class, provider, eventId);
@@ -185,13 +205,13 @@ public class BillingService {
 
         // 3. Find order
         List<Map<String, Object>> orders = jdbc.query(
-                "select id, user_id, plan_id, status from subscription_order where id = ?",
+                "select id, user_id, plan_id, status from subscription_order where id = ? and provider = ? and gateway_account_id is null for update",
                 (rs, rowNum) -> Map.of(
                         "id", (UUID) rs.getObject("id"),
                         "user_id", (UUID) rs.getObject("user_id"),
                         "plan_id", (UUID) rs.getObject("plan_id"),
                         "status", rs.getString("status")
-                ), orderId);
+                ), orderId, provider);
 
         if (orders.isEmpty()) {
             throw ApiException.notFound("Order not found: " + orderId);
@@ -200,22 +220,48 @@ public class BillingService {
         UUID userId = (UUID) order.get("user_id");
         UUID planId = (UUID) order.get("plan_id");
 
-        // 4. Update order status
+        if (status.equals(order.get("status"))) return Map.of("status", "already_processed", "eventId", eventId);
+        if (!("PENDING".equals(order.get("status")) && !"REFUNDED".equals(status)) &&
+                !("PAID".equals(order.get("status")) && "REFUNDED".equals(status))) {
+            throw ApiException.conflict("ORDER_STATUS_CONFLICT", "Unexpected order state transition");
+        }
+        jdbc.queryForObject("select id from app_user where id = ? for update", UUID.class, userId);
+
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime paidAt = "PAID".equalsIgnoreCase(status) ? now : null;
         jdbc.update(
                 "update subscription_order set status = ?, paid_at = coalesce(?, paid_at), updated_at = now() where id = ?",
                 status.toUpperCase(), paidAt, orderId);
 
-        // 5. If PAID, grant / extend user subscription
-        if ("PAID".equalsIgnoreCase(status)) {
+        var snapshot=jdbc.queryForMap("select product_id,grant_points,entitlement_start,entitlement_end,amount_minor,currency from subscription_order where id=?",orderId);
+        boolean topup=snapshot.get("product_id")!=null;
+        long grant=((Number)snapshot.get("grant_points")).longValue();
+        if (payload.containsKey("amountMinor") && !String.valueOf(snapshot.get("amount_minor")).equals(String.valueOf(payload.get("amountMinor"))) ||
+                payload.containsKey("currency") && !snapshot.get("currency").equals(payload.get("currency")))
+            throw ApiException.conflict("PAYMENT_MISMATCH","订单金额或币种不匹配");
+        if ("REFUNDED".equals(status)) {
+            jdbc.update("""
+                insert into point_entry(user_id,kind,reference,delta)
+                select user_id,'REFUND',reference,-delta from point_entry
+                where (reference=? or order_id=?) and kind in ('TOPUP','MONTHLY') on conflict do nothing
+                """,orderId,orderId);
+            if(!topup && snapshot.get("entitlement_end")!=null) {
+                jdbc.update("""
+                    update user_subscription s set expires_at=greatest(now(),s.expires_at-(o.entitlement_end-o.entitlement_start)),
+                           updated_at=now() from subscription_order o where o.id=? and s.user_id=o.user_id
+                           and s.plan_id=o.plan_id and s.expires_at>=o.entitlement_end and o.entitlement_end>now()
+                    """,orderId);
+            }
+        } else if ("PAID".equals(status) && topup) {
+            jdbc.update("insert into point_entry(user_id,kind,reference,delta) values(?,'TOPUP',?,?)",userId,orderId,grant);
+        } else if ("PAID".equals(status)) {
             // Check existing user subscription
             List<Map<String, Object>> existingSubs = jdbc.query(
                     "select plan_id, expires_at from user_subscription where user_id = ?",
                     (rs, rowNum) -> {
                         Map<String, Object> item = new HashMap<>();
                         item.put("plan_id", rs.getObject("plan_id"));
-                        item.put("expires_at", rs.getObject("expires_at"));
+                        item.put("expires_at", rs.getObject("expires_at", OffsetDateTime.class));
                         return item;
                     }, userId);
 
@@ -234,6 +280,8 @@ public class BillingService {
                         userId, planId, newExpiresAt);
             }
 
+            jdbc.update("update subscription_order set entitlement_start=?,entitlement_end=? where id=?",newExpiresAt.minusDays(30),newExpiresAt,orderId);
+            issueDueGrants(userId);
             auditService.record("BILLING_ORDER_PAID", userId, null, orderId, Map.of(
                     "orderId", orderId.toString(),
                     "planId", planId.toString(),
@@ -248,14 +296,15 @@ public class BillingService {
             jdbc.update(
                     "insert into payment_event (provider, provider_event_id, order_id, payload, processed_at) values (?, ?, ?, ?::jsonb, now())",
                     provider, eventId, orderId, payloadJson);
-        } catch (DuplicateKeyException e) {
-            // Handled concurrently
-            return Map.of("status", "already_processed", "eventId", eventId);
         } catch (JsonProcessingException e) {
-            // ignore
+            throw new IllegalArgumentException("Invalid payment event", e);
         }
 
         return Map.of("status", "processed", "orderId", orderId, "orderStatus", status);
+    }
+
+    private void lockEvent(String provider, String eventId) {
+        jdbc.queryForObject("select pg_advisory_xact_lock(hashtext(?), hashtext(?))", Object.class, provider, eventId);
     }
 
     private void verifySignature(String rawBody, String signatureHeader) {
@@ -284,10 +333,10 @@ public class BillingService {
 
     @Transactional
     public Map<String, Object> processAfdianWebhook(Map<String, Object> payload, String providedToken) {
-        if (!afdianToken.isEmpty()) {
-            if (providedToken == null || !MessageDigest.isEqual(afdianToken.getBytes(StandardCharsets.UTF_8), providedToken.trim().getBytes(StandardCharsets.UTF_8))) {
-                throw new ApiException("UNAUTHORIZED", "Invalid Afdian token", HttpStatus.UNAUTHORIZED);
-            }
+        requireEnabled();
+        if (afdianToken.isBlank()) throw new ApiException("WEBHOOK_DISABLED", "Afdian is disabled", HttpStatus.SERVICE_UNAVAILABLE);
+        if (providedToken == null || !MessageDigest.isEqual(afdianToken.getBytes(StandardCharsets.UTF_8), providedToken.trim().getBytes(StandardCharsets.UTF_8))) {
+            throw new ApiException("UNAUTHORIZED", "Invalid Afdian token", HttpStatus.UNAUTHORIZED);
         }
 
         if (payload == null || !payload.containsKey("data")) {
@@ -320,7 +369,8 @@ public class BillingService {
             return Map.of("ec", 200, "em", "Order status is not paid (" + status + ")");
         }
 
-        // Idempotency check
+        if (outTradeNo.isBlank() || outTradeNo.length() > 170) throw ApiException.badRequest("INVALID_ORDER_ID", "Missing trade number");
+        lockEvent("afdian", outTradeNo);
         Integer eventCount = jdbc.queryForObject(
                 "select count(*) from payment_event where provider = 'afdian' and provider_event_id = ?",
                 Integer.class, outTradeNo);
@@ -347,15 +397,15 @@ public class BillingService {
         UUID userId = null;
         if (targetEmail != null && !targetEmail.isBlank()) {
             List<UUID> userIds = jdbc.query(
-                    "select id from app_user where lower(email) = lower(?) or display_name = ?",
+                    "select id from app_user where lower(email) = lower(?) or display_name = ? order by id for update",
                     (rs, rowNum) -> (UUID) rs.getObject("id"),
                     targetEmail, targetEmail);
-            if (!userIds.isEmpty()) {
+            if (userIds.size() == 1) {
                 userId = userIds.get(0);
             }
         }
 
-        // Fetch plan svip
+        // Snapshot the entitlement at checkout, independent of later price changes. svip
         List<Map<String, Object>> plans = jdbc.query(
                 "select id, plan_key, price_minor, currency from subscription_plan where plan_key = 'svip'",
                 (rs, rowNum) -> Map.of(
@@ -368,14 +418,23 @@ public class BillingService {
         UUID planId = plans.isEmpty() ? null : (UUID) plans.get(0).get("id");
         OffsetDateTime now = OffsetDateTime.now();
 
-        if (userId != null && planId != null) {
+        if (userId == null || planId == null) throw ApiException.notFound("Account or subscription plan unavailable");
+        int amountMinor;
+        try {
+            amountMinor = new java.math.BigDecimal(String.valueOf(order.get("total_amount"))).movePointRight(2).intValueExact();
+        } catch (NumberFormatException | ArithmeticException ex) {
+            throw ApiException.badRequest("INVALID_PAYMENT", "Invalid payment amount");
+        }
+        if (amountMinor <= 0 || month > 120) throw ApiException.badRequest("INVALID_PAYMENT", "Invalid payment amount or duration");
+        UUID orderId = UUID.randomUUID();
+        {
             // Activate / extend SVIP subscription
             List<Map<String, Object>> existingSubs = jdbc.query(
                     "select plan_id, expires_at from user_subscription where user_id = ?",
                     (rs, rowNum) -> {
                         Map<String, Object> item = new HashMap<>();
                         item.put("plan_id", rs.getObject("plan_id"));
-                        item.put("expires_at", rs.getObject("expires_at"));
+                        item.put("expires_at", rs.getObject("expires_at", OffsetDateTime.class));
                         return item;
                     }, userId);
 
@@ -396,13 +455,16 @@ public class BillingService {
             }
 
             // Create record in subscription_order
-            UUID orderId = UUID.randomUUID();
-            int amountMinor = (int) Math.round(Double.parseDouble(String.valueOf(order.getOrDefault("total_amount", "19.90"))) * 100);
             jdbc.update(
                     "insert into subscription_order (id, user_id, plan_id, provider, provider_order_id, idempotency_key, status, amount_minor, currency, checkout_url, paid_at, created_at, updated_at) " +
                             "values (?, ?, ?, 'afdian', ?, ?, 'PAID', ?, 'CNY', 'https://afdian.com', now(), now(), now())",
                     orderId, userId, planId, outTradeNo, "afdian_" + outTradeNo, amountMinor);
 
+            jdbc.update("""
+                    update subscription_order set entitlement_start=?,entitlement_end=?,grant_points=
+                    (select monthly_points from subscription_plan where id=?) where id=?
+                    """,newExpiresAt.minusDays(daysToAdd),newExpiresAt,planId,orderId);
+            issueDueGrants(userId);
             auditService.record("BILLING_AFDIAN_ORDER_PAID", userId, null, orderId, Map.of(
                     "outTradeNo", outTradeNo,
                     "months", month,
@@ -415,16 +477,59 @@ public class BillingService {
         try {
             String payloadJson = mapper.writeValueAsString(payload);
             jdbc.update(
-                    "insert into payment_event (provider, provider_event_id, order_id, payload, processed_at) values ('afdian', ?, null, ?::jsonb, now())",
-                    outTradeNo, payloadJson);
-        } catch (DuplicateKeyException e) {
-            return Map.of("ec", 200, "em", "already_processed");
-        } catch (JsonProcessingException ignored) {}
-
-        if (userId == null) {
-            return Map.of("ec", 200, "em", "acknowledged_user_not_found", "note", "Remark could not be matched to an existing user: " + remark);
+                    "insert into payment_event (provider, provider_event_id, order_id, payload, processed_at) values ('afdian', ?, ?, ?::jsonb, now())",
+                    outTradeNo, orderId, payloadJson);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Invalid payment event", e);
         }
 
         return Map.of("ec", 200, "em", "ok");
+    }
+
+    public boolean checkoutReady() {
+        return paymentProviders == null && enabled && checkoutUrl.startsWith("https://") && !webhookSecret.isBlank();
+    }
+
+    @Transactional
+    public Map<String,Object> topup(UUID user,String key,String retry) {
+        if (paymentProviders != null) throw ApiException.badRequest("LEGACY_CHECKOUT_DISABLED", "请使用新的支付订单接口");
+        requireEnabled();
+        if(!checkoutReady()) throw ApiException.badRequest("CHECKOUT_UNAVAILABLE","支付渠道未配置");
+        if(retry==null || retry.isBlank() || retry.length()>180) throw ApiException.badRequest("INVALID_RETRY","请提供有效订单标识");
+        jdbc.queryForObject("select id from app_user where id=? for update",UUID.class,user);
+        var prior=jdbc.queryForList("""
+            select o.id,p.product_key from subscription_order o left join point_product p on o.product_id=p.id
+            where o.user_id=? and o.idempotency_key=?
+            """,user,retry);
+        if(!prior.isEmpty()) {
+            if(key==null || !key.equals(prior.getFirst().get("product_key"))) throw ApiException.conflict("IDEMPOTENCY_CONFLICT","订单标识已使用");
+            return getOrder(user,(UUID)prior.getFirst().get("id"));
+        }
+        UUID id=UUID.randomUUID();
+        String url=UriComponentsBuilder.fromHttpUrl(checkoutUrl).queryParam("order_id",id).queryParam("provider","wechat").build().toUriString();
+        int n=jdbc.update("""
+            insert into subscription_order(id,user_id,plan_id,product_id,provider,status,idempotency_key,amount_minor,grant_points,currency,checkout_url)
+            select ?,?,s.id,p.id,'wechat','PENDING',?,p.price_minor,p.points,'CNY',? from point_product p
+            cross join subscription_plan s where p.product_key=? and p.enabled and s.plan_key='free'
+            """,id,user,retry,url,key);
+        if(n!=1) throw ApiException.notFound("充值包不存在或已下架");
+        return getOrder(user,id);
+    }
+
+    // Each paid 30-day period is a separate immutable credit, including multi-period renewals.
+    @Transactional
+    public void issueDueGrants(UUID user) {
+        // Serialize monthly grants with payment fulfillment and refund entitlement reversal.
+        jdbc.queryForObject("select id from app_user where id = ? for update", UUID.class, user);
+        jdbc.update("""
+            insert into point_entry(user_id,kind,reference,delta,order_id)
+            select o.user_id,'MONTHLY',md5(o.id::text||'/'||n)::uuid,o.grant_points,o.id
+            from subscription_order o cross join lateral generate_series(0,119) n
+            where o.user_id=? and o.status='PAID' and o.grant_points>0
+              and (o.gateway_account_id is null or o.fulfillment_status='COMPLETED')
+              and o.entitlement_start+n*interval '720 hours' <= now()
+              and o.entitlement_start+n*interval '720 hours' < o.entitlement_end
+            on conflict do nothing
+            """,user);
     }
 }

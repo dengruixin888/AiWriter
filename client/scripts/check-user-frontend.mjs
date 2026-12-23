@@ -2,10 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const requiredFiles = [
   "src/editor-workspace.ts",
+  "scripts/local-web.mjs",
+  "src/preview-library.ts",
+  "src/book-archive.ts",
   "src/editor-workspace-view.ts",
   "web-dist/assets/editor-workspace.js",
   "web-dist/assets/editor-workspace-shared.js",
@@ -19,7 +23,7 @@ const requiredFiles = [
   "web-dist/assets/model-picker-v2.css",
   "web-dist/assets/floating-dock.js",
   "web-dist/assets/floating-dock.css",
-  "../assets/agent-runtime.js",
+  "web-dist/assets/preview-library.js",
   "web-dist/assets/agent-runtime.js",
   "../prompt-plaza.js",
   "../prompt-plaza.css",
@@ -40,7 +44,15 @@ for (const relativePath of requiredFiles) {
 
 const stagedIndex = fs.readFileSync(path.join(root, "web-dist/index.html"), "utf8");
 assert.ok(stagedIndex.includes("assets/editor-workspace.css"), "Split editor styles must be included in the app shell");
-for (const filename of ["editor-workspace.js", "editor-workspace-shared.js", "editor-workspace-view.js", "editor-workspace.css", "EditorPane-c3lmYS_g.js", "assistIntent-DrES0J-K.js"]) {
+const compiled=await build({
+  entryPoints: ["editor-workspace.ts","editor-workspace-view.ts"].map(name=>path.join(root,"src",name)),
+  outdir:path.join(root,"web-dist/assets"),write:false,bundle:true,splitting:true,chunkNames:"editor-workspace-shared",
+  format:"esm",platform:"browser",target:"es2020",minify:true
+});
+for(const file of compiled.outputFiles) assert.ok(fs.readFileSync(file.path).equals(file.contents),`Stale editor bundle: ${file.path}`);
+assert.ok(fs.readFileSync(path.join(root,"src/editor-workspace.css")).equals(fs.readFileSync(path.join(root,"web-dist/assets/editor-workspace.css"))));
+assert.ok(stagedIndex.includes("assets/preview-library.js") && stagedIndex.indexOf("assets/preview-library.js") < stagedIndex.indexOf("frontend-bridge.js"));
+for (const filename of ["EditorPane-c3lmYS_g.js", "assistIntent-DrES0J-K.js"]) {
   assert.equal(fs.readFileSync(path.join(root, "../assets", filename), "utf8"), fs.readFileSync(path.join(root, "web-dist/assets", filename), "utf8"), `Staged split editor asset differs from its source: ${filename}`);
 }
 assert.ok(stagedIndex.indexOf("assets/agent-runtime.js") < stagedIndex.indexOf("frontend-bridge.js"), "Agent runtime must load before the bridge");
@@ -62,6 +74,9 @@ assert.ok(modeControlStyles.includes(".dock__refs { scrollbar-width: none; }") &
 const dockBundle = fs.readFileSync(path.join(root, "web-dist/assets/floating-dock.js"), "utf8");
 assert.ok(dockBundle.includes("\\u65B0\\u5EFA\\u5BF9\\u8BDD") && dockBundle.includes("\\u6280\\u80FD\\u5E7F\\u573A"), "Floating dock actions are missing from the staged bundle");
 assert.ok(dockBundle.includes("aiwriter:open-prompt-plaza") && (dockBundle.includes("\\u63D0\\u793A\\u8BCD\\u5E7F\\u573A") || dockBundle.includes("\\u63D0\\u793A\\u8BCD\\u5E93")), "The prompt library action should open its independent user surface");
+for (const removed of ["世界观资料库", "项目长期记忆", "写作风格", "修改审阅", "版本与备份"]) {
+  assert.ok(!dockBundle.includes(removed), `Removed shortcut returned to the staged bundle: ${removed}`);
+}
 assert.ok(
   dockBundle.includes("\\u9996\\u9875") &&
     dockBundle.includes('.srail__card.is-active .srail__card-main")??document.querySelector(".srail__card .srail__card-main') &&

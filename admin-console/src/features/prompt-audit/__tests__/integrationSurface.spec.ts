@@ -9,21 +9,29 @@ const here = dirname(fileURLToPath(import.meta.url))
 const read = (path: string) => readFileSync(resolve(here, path), 'utf8')
 
 describe('Prompt Audit integration surface', () => {
-  it('registers an admin and risk-control guarded route', () => {
+  it('keeps disabled risk-control routes behind authentication and admin guards', () => {
     const router = read('../../../router/index.ts')
-    expect(router).toContain("path: '/admin/prompt-audit'")
-    const route = router.slice(router.indexOf("path: '/admin/prompt-audit'"), router.indexOf("path: '/admin/affiliates'"))
-    expect(route).toContain('requiresAuth: true')
-    expect(route).toContain('requiresAdmin: true')
-    expect(route).toContain('requiresRiskControl: true')
+    for (const path of ['/admin/risk-control', '/admin/prompt-audit']) {
+      const start = router.indexOf("path: '" + path + "'")
+      expect(start).toBeGreaterThanOrEqual(0)
+      const route = router.slice(start, router.indexOf('\n  },', start))
+      expect(route).toContain("import('@/views/admin/FeatureUnavailableView.vue')")
+      expect(route).toContain('requiresAuth: true')
+      expect(route).toContain('requiresAdmin: true')
+      expect(route).toContain('requiresRiskControl: true')
+    }
   })
 
-  it('keeps the legacy content moderation route and adds both pages under an expand-only security group', () => {
+  it('omits disabled risk-control pages from the business navigation registry', () => {
     const sidebar = read('../../../components/layout/AppSidebar.vue')
-    const group = sidebar.slice(sidebar.indexOf("path: '/admin/security-audit'"), sidebar.indexOf("path: '/admin/redeem'"))
-    expect(group).toContain('expandOnly: true')
-    expect(group).toContain("path: '/admin/risk-control'")
-    expect(group).toContain("path: '/admin/prompt-audit'")
+    const studio = read('../../../api/admin/studio.ts')
+    const pages = studio.slice(studio.indexOf('export const pages ='), studio.indexOf('export const useAccess ='))
+    expect(sidebar).toContain("from '@/api/admin/studio'")
+    expect(pages).toMatch(/\[\s*'reports'\s*,\s*'举报处理'\s*,\s*'community\.moderate'\s*\]/)
+    for (const path of ['security-audit', 'risk-control', 'prompt-audit']) {
+      expect(pages).not.toContain("'" + path + "'")
+      expect(sidebar).not.toContain("'/admin/" + path + "'")
+    }
   })
 
   it('keeps Prompt Audit locale trees symmetric and all operational controls named', () => {

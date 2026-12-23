@@ -4,7 +4,6 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 const api = vi.hoisted(() => ({
   list: vi.fn(), detail: vi.fn(), create: vi.fn(), update: vi.fn(), updateBundle: vi.fn(), setStatus: vi.fn(), archive: vi.fn(), restore: vi.fn(),
-  projects: vi.fn(), skillProjects: vi.fn(), setProjectEnabled: vi.fn(),
 }))
 vi.mock('@/api/admin/skills', () => ({ skillsAdminApi: api }))
 
@@ -35,7 +34,6 @@ describe('SkillsRegistryView', () => {
     Object.values(api).forEach((mock) => mock.mockReset())
     api.list.mockImplementation((query: { page: number; pageSize: number }) => ({ items: [row], total: 21, page: query.page, pageSize: query.pageSize }))
     api.detail.mockResolvedValue(detail)
-    api.skillProjects.mockResolvedValue([])
     api.create.mockResolvedValue({ ...detail, id: 'skill-new', skillName: 'skill_new' })
     api.update.mockResolvedValue({ ...detail, version: 2, instructions: '更新后的指令', versions: [] })
     api.updateBundle.mockImplementation((id: string) => Promise.resolve({ ...detail, id, bundleType: 'FLAT', sourcePath: null, moduleCount: 0, resourceCount: 0, modules: [] }))
@@ -51,7 +49,7 @@ describe('SkillsRegistryView', () => {
     expect(api.detail).toHaveBeenCalledWith('skill-1')
     expect(router.currentRoute.value.query).toMatchObject({ q: 'hook', status: 'draft', page: '2', skill: 'skill-1' })
     expect(wrapper.text()).toContain('版本历史')
-    expect(wrapper.text()).toContain('作品启用')
+    expect(wrapper.text()).toContain('管理共享写作技能的版本、发布、归档与恢复')
   })
 
   it('creates a validated draft through the API and refreshes the list', async () => {

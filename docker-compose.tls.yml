@@ -1,0 +1,8 @@
+services:
+  gateway:
+    ports:
+      - "443:443"
+    volumes:
+      - ./ops/nginx/tls.conf:/etc/nginx/aiwriter-tls/tls.conf:ro
+      - ${AIWRITER_TLS_CERT:?Set certificate chain path}:/etc/nginx/certs/fullchain.pem:ro
+      - ${AIWRITER_TLS_KEY:?Set private key path}:/etc/nginx/certs/privkey.pem:ro

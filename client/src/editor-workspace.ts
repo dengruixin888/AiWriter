@@ -69,6 +69,24 @@ export class EditorWorkspace {
   private guards = new Map<PaneId, (target: State) => Promise<boolean> | boolean>();
   private editors = new Map<PaneId, any>();
   private saves = new Map<PaneId, Promise<boolean>>();
+  private timers = new Map<PaneId, { first: number; handle: ReturnType<typeof setTimeout> }>();
+  private cancelSave(id: PaneId) {
+    const job = this.timers.get(id);
+    if (job) clearTimeout(job.handle);
+    this.timers.delete(id);
+  }
+  private autosave(id: PaneId, doc: EditorDocument) {
+    if (typeof window === "undefined" || !doc.name) return;
+    const first = this.timers.get(id)?.first ?? Date.now();
+    this.cancelSave(id);
+    const handle = setTimeout(() => {
+      this.timers.delete(id);
+      if (this.disposed || !sameDocument(doc, this.document(id))) return;
+      if (this.bindings.busy() || this.pending(id)) { this.autosave(id, doc); return; }
+      void this.save(id);
+    }, Math.max(0, Math.min(2000, first + 15000 - Date.now())));
+    this.timers.set(id, { first, handle });
+  }
   private publishing = false;
   private restoring = 0;
   private initializing = false;
@@ -89,6 +107,7 @@ export class EditorWorkspace {
     bindings.store.subscribe((state, previous) => {
       if (this.publishing || this.legacyMutation || this.disposed) return;
       if (state.bookId !== previous.bookId) {
+        ids.forEach(id => this.cancelSave(id));
         this.persist();
         this.epoch++;
         this.state = { split: false, active: "left", ratio: .5, bookId: state.bookId || "", panes: { left: blank(), right: blank() } };
@@ -240,6 +259,10 @@ export class EditorWorkspace {
     const p = this.state.panes[id];
     if (p.fileContent === content) { if (snapshot) this.patch(id, { editorTextSnapshot: snapshot }, false); return; }
     this.patch(id, { fileContent: content, fileWords: wordCount(content), editorTextSnapshot: snapshot ?? null, saveState: "dirty" }, false);
+    this.autosave(id, doc);
+    if (typeof window !== "undefined" && doc.name) {
+      window.dispatchEvent(new CustomEvent("aiwriter:draft", { detail: { ...doc, revision: p.revision, content, baseline: p.savedContent } }));
+    }
   }
   async save(id: PaneId, options: { refreshUnchanged?: boolean } = {}): Promise<boolean> {
     const previous = this.saves.get(id) ?? Promise.resolve(true);
@@ -274,6 +297,8 @@ export class EditorWorkspace {
       const result = await this.bindings.write(file, p.revision, content);
       if (!isCurrent()) return false;
       const unchanged = this.state.panes[id].fileContent === content && !this.pending(id);
+      if (unchanged) this.cancelSave(id);
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("aiwriter:saved", { detail: { ...file, content, revision: result.revision, unchanged } }));
       this.patch(id, { revision: result.revision, savedContent: content, saveState: unchanged ? "saved" : "dirty" }, false);
       const state = this.bindings.store.getState();
       this.bindings.store.setState({ tree: state.tree.map((g: any) => g.dir === file.group ? { ...g, files: g.files.map((f: any) => f.name === file.name ? { ...f, chars: result.words, ...(file.group === "正文" ? { draft: false, hasBodyText: !!content.trim() } : {}) } : f) } : g) });

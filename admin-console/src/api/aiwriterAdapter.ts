@@ -103,8 +103,8 @@ export function normalizeAiWriterOverview(value: any) {
     tpm: 0,
     average_duration_ms: 0,
     active_users: 0,
-    projects: Number(raw.projects || 0),
-    backups: Number(raw.backups || 0),
+    projects: 0,
+    backups: 0,
   }
   return { ...stats, stats, trend: [], models: [], groups: [], users_trend: [] }
 }

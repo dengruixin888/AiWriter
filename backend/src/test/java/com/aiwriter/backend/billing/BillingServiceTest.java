@@ -31,7 +31,17 @@ class BillingServiceTest {
         jdbc = mock(JdbcTemplate.class);
         mapper = new ObjectMapper();
         auditService = mock(AuditService.class);
-        billingService = new BillingService(jdbc, mapper, auditService, secret);
+        billingService = new BillingService(jdbc, mapper, auditService, secret, "test-token", true, "https://billing.example.test/start");
+    }
+
+    @Test
+    void freeEditionRejectsOrdersAndWebhooksBeforeAccessingTheDatabase() {
+        var free = new BillingService(jdbc, mapper, auditService, "", "", false, "");
+        assertEquals("BILLING_DISABLED", assertThrows(ApiException.class, () ->
+                free.createOrder(UUID.randomUUID(), "svip", "wechat", "one")).code());
+        assertThrows(ApiException.class, () -> free.processWebhook("wechat", "{}", null, Map.of()));
+        assertThrows(ApiException.class, () -> free.processAfdianWebhook(Map.of(), null));
+        verifyNoInteractions(jdbc);
     }
 
     @Test
@@ -65,7 +75,7 @@ class BillingServiceTest {
         assertEquals("PENDING", result.get("status"));
         assertEquals("wechat", result.get("provider"));
         assertEquals(1999, result.get("amount_minor"));
-        assertTrue(result.get("checkout_url").toString().startsWith("weixin://wxpay/"));
+        assertTrue(result.get("checkout_url").toString().startsWith("https://billing.example.test/start?order_id="));
     }
 
     @Test
@@ -94,8 +104,11 @@ class BillingServiceTest {
                 .thenReturn(0);
 
         // mock order exists
-        when(jdbc.query(contains("select id, user_id, plan_id, status from subscription_order"), any(RowMapper.class), eq(orderId)))
+        when(jdbc.query(contains("select id, user_id, plan_id, status from subscription_order"), any(RowMapper.class), eq(orderId), eq("wechat")))
                 .thenReturn(List.of(Map.of("id", orderId, "user_id", userId, "plan_id", planId, "status", "PENDING")));
+
+        when(jdbc.queryForMap(contains("select product_id,grant_points"), eq(orderId)))
+                .thenReturn(Map.of("grant_points", 100L, "amount_minor", 1999, "currency", "CNY"));
 
         // mock existing subscription check
         when(jdbc.query(contains("select plan_id, expires_at from user_subscription"), any(RowMapper.class), eq(userId)))
@@ -150,7 +163,7 @@ class BillingServiceTest {
         when(jdbc.query(contains("select plan_id, expires_at from user_subscription"), any(RowMapper.class), eq(userId)))
                 .thenReturn(Collections.emptyList());
 
-        Map<String, Object> response = billingService.processAfdianWebhook(payload, "");
+        Map<String, Object> response = billingService.processAfdianWebhook(payload, "test-token");
         assertEquals(200, response.get("ec"));
         assertEquals("ok", response.get("em"));
 
@@ -160,7 +173,7 @@ class BillingServiceTest {
 
     @Test
     void testProcessAfdianWebhookTokenValidation() {
-        BillingService tokenService = new BillingService(jdbc, mapper, auditService, secret, "valid_afdian_token");
+        BillingService tokenService = new BillingService(jdbc, mapper, auditService, secret, "valid_afdian_token", true, "");
         Map<String, Object> payload = Map.of("ec", 200, "data", Map.of());
 
         assertThrows(ApiException.class, () ->

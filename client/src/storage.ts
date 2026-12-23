@@ -29,15 +29,20 @@ export class BrowserSecretStore implements SecretStore {
   constructor(private readonly prefix = "aiwriter.secret.") {}
 
   async get(key: string): Promise<string | null> {
-    return globalThis.localStorage?.getItem(this.prefix + key) ?? null;
+    const name = this.prefix + key;
+    const value = globalThis.sessionStorage.getItem(name) ?? globalThis.localStorage.getItem(name);
+    if (value != null) await this.set(key, value);
+    return value;
   }
 
   async set(key: string, value: string): Promise<void> {
-    globalThis.localStorage?.setItem(this.prefix + key, value);
+    globalThis.sessionStorage.setItem(this.prefix + key, value);
+    globalThis.localStorage.removeItem(this.prefix + key);
   }
 
   async remove(key: string): Promise<void> {
-    globalThis.localStorage?.removeItem(this.prefix + key);
+    globalThis.sessionStorage.removeItem(this.prefix + key);
+    globalThis.localStorage.removeItem(this.prefix + key);
   }
 }
 

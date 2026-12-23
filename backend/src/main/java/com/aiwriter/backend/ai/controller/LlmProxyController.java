@@ -22,7 +22,7 @@ public class LlmProxyController {
      */
     @PostMapping("/complete")
     public ResponseEntity<Map<String, Object>> complete(
-            @RequestAttribute(value = "userId", required = false) UUID userId,
+            @RequestAttribute("userId") UUID userId,
             @RequestHeader(value = "X-Request-ID", required = false) String requestId,
             @RequestBody Map<String, Object> body) {
         Map<String, Object> response = llmProxyService.complete(userId, requestId, body);

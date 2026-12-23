@@ -22,12 +22,18 @@ describe('Prompts admin API', () => {
     await promptsAdminApi.setStatus('p-1', 'PUBLISHED')
     await promptsAdminApi.archive('p-1')
     await promptsAdminApi.restore('p-1')
-    await promptsAdminApi.setProjectEnabled('p-1', 'project-1', false)
-    await promptsAdminApi.clearProjectEnabled('p-1', 'project-1')
     expect(client.post).toHaveBeenNthCalledWith(1, '/admin/prompts', { promptKey: 'prompt_scene', title: 'Scene', description: 'desc', content: 'content' })
     expect(client.put).toHaveBeenNthCalledWith(1, '/admin/prompts/p-1', { title: 'Scene 2', description: 'desc', content: 'content 2' })
-    expect(client.put).toHaveBeenNthCalledWith(2, '/admin/prompts/p-1/projects/project-1', { enabled: false })
-    expect(client.delete).toHaveBeenCalledWith('/admin/prompts/p-1/projects/project-1')
+    expect(client.put).toHaveBeenCalledTimes(1)
+    expect(client.post).toHaveBeenNthCalledWith(2, '/admin/prompts/p-1/archive')
+    expect(client.post).toHaveBeenNthCalledWith(3, '/admin/prompts/p-1/restore')
+    expect(client.delete).not.toHaveBeenCalled()
     expect(client.patch).toHaveBeenCalledWith('/admin/prompts/p-1/status', { status: 'PUBLISHED' })
+  })
+
+  it('keeps private project access outside the admin API', () => {
+    for (const method of ['projects', 'setProjectEnabled', 'clearProjectEnabled']) {
+      expect(promptsAdminApi).not.toHaveProperty(method)
+    }
   })
 })

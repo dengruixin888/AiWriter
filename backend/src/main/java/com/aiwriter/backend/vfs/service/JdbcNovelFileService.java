@@ -35,21 +35,22 @@ public class JdbcNovelFileService implements NovelFileService {
         List<TreeRow> rows = jdbc.query("""
                 select id, path, name, node_type, revision, summary, word_count
                   from novel_file_node
-                 where project_id = ? and deleted_at is null and path like ?
-                 order by path
+                 where project_id = ? and deleted_at is null and starts_with(path, ?)
+                 order by path collate "C"
                 """, (rs, row) -> new TreeRow(rs.getObject("id", UUID.class), rs.getString("path"),
                 rs.getString("name"), rs.getString("node_type"), rs.getLong("revision"),
-                rs.getString("summary"), rs.getInt("word_count")), projectId, prefix + "%");
+                rs.getString("summary"), rs.getInt("word_count")), projectId, prefix);
         Map<String, MutableTree> nodes = new LinkedHashMap<>();
         for (TreeRow row : rows) nodes.put(row.path(), new MutableTree(row));
-        List<FileTreeNode> result = new ArrayList<>();
-        for (TreeRow row : rows) {
+        Deque<FileTreeNode> result = new ArrayDeque<>();
+        // Build children first. toResponse takes an immutable copy of each child list.
+        for (TreeRow row : rows.reversed()) {
             String parentPath = row.path().contains("/") ? row.path().substring(0, row.path().lastIndexOf('/')) : "";
             MutableTree parent = nodes.get(parentPath);
             FileTreeNode node = nodes.get(row.path()).toResponse();
-            if (parent != null) parent.children.add(node); else result.add(node);
+            if (parent != null) parent.children.addFirst(node); else result.addFirst(node);
         }
-        return result;
+        return List.copyOf(result);
     }
 
     @Override
@@ -67,6 +68,7 @@ public class JdbcNovelFileService implements NovelFileService {
     @Transactional
     public FileMutationResult createOrOverwrite(UUID userId, UUID projectId, FileCommands.WriteCommand command) {
         authorization.requireEdit(userId, projectId);
+        lockProject(projectId);
         String path = ProjectPath.normalize(command.path());
         validateContent(command.content());
         List<FileRow> existing = findFile(projectId, path, true);
@@ -81,6 +83,7 @@ public class JdbcNovelFileService implements NovelFileService {
     @Transactional
     public FileMutationResult patch(UUID userId, UUID projectId, FileCommands.PatchCommand command) {
         authorization.requireEdit(userId, projectId);
+        lockProject(projectId);
         String path = ProjectPath.normalize(command.path());
         FileRow old = findFile(projectId, path, false).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("File not found: " + path));
@@ -99,13 +102,15 @@ public class JdbcNovelFileService implements NovelFileService {
     @Transactional
     public FileMutationResult softDelete(UUID userId, UUID projectId, FileCommands.DeleteCommand command) {
         authorization.requireEdit(userId, projectId);
+        lockProject(projectId);
         String path = ProjectPath.normalize(command.path());
         FileRow old = findFile(projectId, path, false).stream().findFirst()
                 .orElseThrow(() -> ApiException.notFound("File not found: " + path));
         checkRevision(old.revision(), command.expectedRevision());
         long next = old.revision() + 1;
-        jdbc.update("update novel_file_node set deleted_at = now(), revision = ?, updated_by = ?, updated_at = now() where id = ? and revision = ?",
+        int updated = jdbc.update("update novel_file_node set deleted_at = now(), revision = ?, updated_by = ?, updated_at = now() where id = ? and revision = ? and deleted_at is null",
                 next, userId, old.id(), old.revision());
+        if (updated != 1) throw ApiException.conflict("REVISION_CONFLICT", "File changed by another writer");
         UUID historyId = insertHistory(projectId, old, "DELETE", next, old.content(), null, null, null, userId);
         Long changeId = insertChange(projectId, old.id(), next, "FILE_DELETED", userId);
         audit.record("FILE_DELETE", userId, projectId, old.id(), Map.of("path", path, "revision", next));
@@ -116,6 +121,7 @@ public class JdbcNovelFileService implements NovelFileService {
     @Transactional
     public FileMutationResult rollback(UUID userId, UUID projectId, FileCommands.RollbackCommand command) {
         authorization.requireEdit(userId, projectId);
+        lockProject(projectId);
         HistoryRow history = jdbc.query("select id, file_id, operation, revision_after, content_before from novel_file_history where id = ? and project_id = ?",
                 (rs, row) -> new HistoryRow(rs.getObject("id", UUID.class), rs.getObject("file_id", UUID.class), rs.getString("operation"),
                         rs.getLong("revision_after"), rs.getString("content_before")), command.historyId(), projectId)
@@ -194,7 +200,24 @@ public class JdbcNovelFileService implements NovelFileService {
         return id;
     }
 
+    // Take the project cursor lock before touching file rows, including on direct VFS edits.
+    private void lockProject(UUID projectId) {
+        jdbc.update("insert into project_sync_state(project_id) values (?) on conflict do nothing", projectId);
+        jdbc.queryForObject("select server_revision from project_sync_state where project_id=? for update", Long.class, projectId);
+    }
+
     private Long insertChange(UUID projectId, UUID entityId, long revision, String type, UUID actor) {
+        jdbc.update("""
+                with cursor as (
+                    update project_sync_state set server_revision=server_revision+1, updated_at=now()
+                    where project_id=? returning server_revision
+                )
+                insert into project_sync_change(id,project_id,file_path,operation,content,content_hash,base_revision,server_revision,device_id,created_by)
+                select gen_random_uuid(),f.project_id,f.path,case when f.deleted_at is null then 'UPSERT' else 'DELETE' end,
+                    case when f.deleted_at is null then f.content end,
+                    case when f.deleted_at is null then encode(sha256(convert_to(f.content,'UTF8')),'hex') end,
+                    cursor.server_revision-1,cursor.server_revision,'vfs',? from novel_file_node f cross join cursor where f.id=?
+                """, projectId, actor, entityId);
         return jdbc.queryForObject("insert into project_change_log(project_id, change_type, entity_id, revision, payload, actor_id) values (?, ?, ?, ?, '{}'::jsonb, ?) returning id",
                 Long.class, projectId, type, entityId, revision, actor);
     }
@@ -215,7 +238,7 @@ public class JdbcNovelFileService implements NovelFileService {
     private record HistoryRow(UUID id, UUID fileId, String operation, long revisionAfter, String contentBefore) { }
     private record TreeRow(UUID id, String path, String name, String nodeType, long revision, String summary, int wordCount) { }
     private static final class MutableTree {
-        private final TreeRow row; private final List<FileTreeNode> children = new ArrayList<>();
+        private final TreeRow row; private final Deque<FileTreeNode> children = new ArrayDeque<>();
         private MutableTree(TreeRow row) { this.row = row; }
         private FileTreeNode toResponse() { return new FileTreeNode(row.id(), row.path(), row.name(), row.nodeType(), row.revision(), row.summary(), row.wordCount(), List.copyOf(children)); }
     }

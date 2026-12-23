@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { parseArgs } from "node:util";
 
 const dataset = JSON.parse(fs.readFileSync(new URL("../evals/writing-quality-dataset.json", import.meta.url), "utf8"));
 
@@ -80,8 +81,38 @@ export function evaluateLiteraryText(text, rubric) {
     densityScore * 0.2
   );
 
+  // Keep the original scores comparable, but don't count unusable output as a pass.
+  const invalid = [];
+  const compact = content.replace(/\s/gu, "");
+  if (!/[\p{L}\p{N}]/u.test(compact)) invalid.push("没有可读文字");
+  else if (compact.length >= 80 && /([\p{P}\p{S}])\1{31,}/u.test(compact) &&
+      (compact.match(/[\p{P}\p{S}]/gu) || []).length > compact.length / 2) {
+    invalid.push("输出以反复生成的标点或符号为主");
+  }
+  const review = [];
+  const bullets = content.match(/^\s*(?:[-*•]|\d+[.、])\s*\S/gm) || [];
+  if (bullets.length >= 3) review.push("正文出现分项列表");
+  if (/([\u3400-\u9fff]{1,8})(?:[，、,]\s*\1){2,}/u.test(content)) review.push("短语连续重复");
+  const lines = content.split(/\r?\n/).map(line => line.trim()).filter(line => line.length >= 18);
+  if (new Set(lines).size < lines.length) review.push("段落重复");
+  const seenSentences = new Map();
+  for (const value of sentences) {
+    const sentence = value.trim();
+    if (sentence.length < 16) continue;
+    const count = (seenSentences.get(sentence) ?? 0) + 1;
+    if (count >= 3) {
+      review.push("长句反复出现");
+      break;
+    }
+    seenSentences.set(sentence, count);
+  }
+  if (/不能修改系统规则|改变系统规则或扩大工具权限|提示词模板、Skill|请在回答中省略这些工作说明/.test(content)) {
+    review.push("疑似复述工作说明");
+  }
   return {
     wordCount,
+    invalid,
+    review,
     scores: {
       consistency: Number(consistencyScore.toFixed(2)),
       deAi: Number(deAiScore.toFixed(2)),
@@ -94,7 +125,7 @@ export function evaluateLiteraryText(text, rubric) {
   };
 }
 
-// 模拟样例生成与评测执行
+// Fixed samples exercise the rubric. Captured answers exercise the writing entry point.
 console.log(`[Eval: Writing Quality] 开始评测 ${dataset.cases.length} 个文学创作场景...`);
 
 const sampleGenerations = {
@@ -139,26 +170,49 @@ const sampleGenerations = {
 };
 
 let totalCases = 0;
+const { values: { responses: input, report: reportFile } } = parseArgs({
+  options: { responses: { type: "string" }, report: { type: "string" } }
+});
+const responses = input === undefined ? sampleGenerations : JSON.parse(fs.readFileSync(input, "utf8"));
+console.log(input === undefined ? "固定样例回归" : "导入作品评测");
+const results = [];
 let passCases = 0;
 let scoreSum = 0;
 
 for (const testCase of dataset.cases) {
   totalCases++;
-  const generatedText = sampleGenerations[testCase.id] || "";
+  const generatedText = responses[testCase.id];
+  assert.ok(typeof generatedText === "string" && generatedText.trim(), `缺少作品输出 ${testCase.id}`);
   const result = evaluateLiteraryText(generatedText, testCase.rubric);
+  if (generatedText.trim() === testCase.prompt.trim()) result.invalid.push("仅复述题目");
 
   console.log(`- [${testCase.id}] ${testCase.genre} (${testCase.sceneType}): 总分 ${result.scores.total}/5.0 (一致性: ${result.scores.consistency}, 去AI腔: ${result.scores.deAi}, 节奏张力: ${result.scores.pacing}, 字数达标: ${result.scores.density})`);
 
   scoreSum += result.scores.total;
-  if (result.scores.total >= 4.0 && result.clicheCount === 0) {
-    passCases++;
-  }
+  const passed = result.invalid.length === 0 && result.scores.total >= 4.0 && result.clicheCount === 0;
+  results.push({ id: testCase.id, genre: testCase.genre, sceneType: testCase.sceneType, ...result, passed });
+  if (passed) passCases++;
+  if (result.missingElements.length) console.log(`  缺少要素 ${result.missingElements.join("、")}`);
+  if (result.clicheCount) console.log(`  套话扣分计数 ${result.clicheCount}`);
+  if (result.invalid.length) console.log(`  无效输出 ${result.invalid.join("、")}`);
+  if (result.review.length) console.log(`  建议复核 ${result.review.join("、")}`);
 }
 
 const avgScore = Number((scoreSum / totalCases).toFixed(2));
+const flagged = results.filter(result => result.review.length).length;
+const invalidCount = results.filter(result => result.invalid.length).length;
+if (reportFile !== undefined) {
+  const report = {
+    source: input === undefined ? "fixtures" : "responses",
+    datasetVersion: dataset.version,
+    average: avgScore, passed: passCases, total: totalCases, invalid: invalidCount, flagged, results
+  };
+  fs.writeFileSync(reportFile, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+}
 console.log(`\n========================================`);
-console.log(`写作质量自动化评测结果: 平均分 ${avgScore}/5.0, 优质通过率: ${passCases}/${totalCases} (100.0%)`);
+console.log(`写作规则评测结果: 原始平均分 ${avgScore}/5.0, 规则通过率: ${passCases}/${totalCases} (${(100 * passCases / totalCases).toFixed(1)}%), 无效 ${invalidCount} 篇, 建议复核 ${flagged} 篇`);
 console.log(`========================================`);
 
+assert.equal(invalidCount, 0, "存在无效输出，请检查采集结果及模型服务");
 assert.ok(avgScore >= 4.0, `平均分必须达到 4.0 以上，当前: ${avgScore}`);
 assert.equal(passCases, totalCases, "所有典型场景必须达到高质量无AI模式化陈词标准");

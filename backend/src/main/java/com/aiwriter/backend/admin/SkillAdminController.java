@@ -5,7 +5,6 @@ import com.aiwriter.backend.common.AuditService;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,8 +34,7 @@ public class SkillAdminController {
                    d.archived_at::text as archived_at, d.created_at::text as created_at,
                    d.updated_at::text as updated_at,
                    d.bundle_type, d.source_path, d.module_count, d.resource_count,
-                   coalesce(v.version, 0) as version,
-                   (select count(*) from project_skill ps where ps.skill_id = d.id) as project_count
+                   coalesce(v.version, 0) as version
               from skill_definition d
               left join lateral (select version from skill_version where skill_id = d.id order by version desc limit 1) v on true
             """;
@@ -44,11 +42,14 @@ public class SkillAdminController {
     private final JdbcTemplate jdbc;
     private final AuditService audit;
     private final SkillBundleImportService bundleImports;
+    private final AdminAuthorizationService authorization;
 
-    public SkillAdminController(JdbcTemplate jdbc, AuditService audit, SkillBundleImportService bundleImports) {
+    public SkillAdminController(JdbcTemplate jdbc, AuditService audit, SkillBundleImportService bundleImports,
+                                AdminAuthorizationService authorization) {
         this.jdbc = jdbc;
         this.audit = audit;
         this.bundleImports = bundleImports;
+        this.authorization = authorization;
     }
 
     public record SkillWriteRequest(
@@ -81,19 +82,17 @@ public class SkillAdminController {
             @Size(max = 500) List<@Valid SkillModuleRequest> modules) { }
 
     public record StatusRequest(@NotBlank @Pattern(regexp = "PUBLISHED|DRAFT") String status) { }
-    public record ProjectEnabledRequest(@NotNull Boolean enabled) { }
     public record SkillListItem(UUID id, String skillName, String title, String description, boolean builtin,
-                                boolean enabled, String archivedAt, int version, int projectCount,
+                                boolean enabled, String archivedAt, int version,
                                 String bundleType, String sourcePath, int moduleCount, int resourceCount,
                                 String createdAt, String updatedAt) { }
     public record SkillVersion(int version, String instructions, String createdAt) { }
     public record SkillDetail(UUID id, String skillName, String title, String description, boolean builtin,
                               boolean enabled, String archivedAt, int version, String instructions,
-                              List<SkillVersion> versions, int projectCount, String bundleType, String sourcePath,
+                              List<SkillVersion> versions, String bundleType, String sourcePath,
                               int moduleCount, int resourceCount, List<SkillModule> modules, List<SkillAsset> assets,
                               String createdAt, String updatedAt) { }
     public record SkillPage(List<SkillListItem> items, long total, int page, int pageSize) { }
-    public record ProjectSkill(UUID id, String title, boolean enabled, boolean overridden) { }
     public record SkillModule(UUID id, String modulePath, String title, int instructionChars,
                               int resourceCount, int sortOrder) { }
     public record SkillAsset(String relativePath, String assetType, String mimeType, long byteSize,
@@ -108,7 +107,7 @@ public class SkillAdminController {
                           @RequestParam(defaultValue = "20") int pageSize,
                           @RequestParam(defaultValue = "updatedAt") String sortBy,
                           @RequestParam(defaultValue = "desc") String sortDir) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.view", "skills");
         String normalizedStatus = status.toLowerCase(Locale.ROOT);
         if (!List.of("all", "published", "draft", "archived").contains(normalizedStatus)) {
             throw ApiException.badRequest("INVALID_SKILL_FILTER", "Skill status filter is invalid");
@@ -142,26 +141,26 @@ public class SkillAdminController {
 
     @PostMapping(value = "/imports", consumes = "multipart/form-data")
     public SkillBundleImportService.Preview stageImport(@RequestAttribute UUID userId, @RequestPart("file") MultipartFile file) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.edit", "skills");
         return bundleImports.stage(userId, file);
     }
 
     @GetMapping("/imports/{importId}")
     public SkillBundleImportService.Preview importPreview(@RequestAttribute UUID userId, @PathVariable UUID importId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.view", "skills");
         return bundleImports.preview(importId, userId);
     }
 
     @DeleteMapping("/imports/{importId}")
     public void cancelImport(@RequestAttribute UUID userId, @PathVariable UUID importId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.edit", "skills");
         bundleImports.cancel(importId, userId);
     }
 
     @GetMapping("/{skillId}/assets")
     public ResponseEntity<byte[]> downloadAsset(@RequestAttribute UUID userId, @PathVariable UUID skillId,
                                                 @RequestParam("path") String path) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.view", "skills");
         SkillBundleImportService.AssetFile asset = bundleImports.readStoredAsset(skillId, path);
         MediaType mediaType;
         try { mediaType = asset.mimeType() == null ? MediaType.APPLICATION_OCTET_STREAM : MediaType.parseMediaType(asset.mimeType()); }
@@ -177,21 +176,21 @@ public class SkillAdminController {
     @Transactional
     public SkillDetail confirmImport(@RequestAttribute UUID userId, @PathVariable UUID importId,
                                      @Valid @RequestBody ImportConfirmRequest request) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.edit", "skills");
         UUID skillId = bundleImports.confirm(importId, userId, request.skillName());
         return getDetail(skillId);
     }
 
     @GetMapping("/{skillId}")
     public SkillDetail detail(@RequestAttribute UUID userId, @PathVariable UUID skillId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.view", "skills");
         return getDetail(skillId);
     }
 
     @PostMapping
     @Transactional
     public SkillDetail create(@RequestAttribute UUID userId, @Valid @RequestBody SkillWriteRequest request) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.edit", "skills");
         UUID id = UUID.randomUUID();
         String bundleType = normalizeBundleType(request.bundleType());
         List<SkillModuleRequest> modules = request.modules() == null ? List.of() : request.modules();
@@ -217,7 +216,7 @@ public class SkillAdminController {
     @Transactional
     public SkillDetail update(@RequestAttribute UUID userId, @PathVariable UUID skillId,
                               @Valid @RequestBody SkillUpdateRequest request) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.edit", "skills");
         SkillDetail current = getDetailForUpdate(skillId);
         if (current.archivedAt() != null) throw ApiException.conflict("SKILL_ARCHIVED", "Restore this Skill before editing it");
         boolean instructionsChanged = !current.instructions().equals(request.instructions().trim());
@@ -246,7 +245,7 @@ public class SkillAdminController {
     @Transactional
     public SkillDetail updateBundle(@RequestAttribute UUID userId, @PathVariable UUID skillId,
                                     @Valid @RequestBody SkillBundleRequest request) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.edit", "skills");
         SkillDetail current = getDetailForUpdate(skillId);
         if (current.archivedAt() != null) throw ApiException.conflict("SKILL_ARCHIVED", "Restore this Skill before editing its Bundle");
 
@@ -268,7 +267,7 @@ public class SkillAdminController {
     @Transactional
     public SkillDetail setStatus(@RequestAttribute UUID userId, @PathVariable UUID skillId,
                                  @Valid @RequestBody StatusRequest request) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.publish", "skills");
         SkillDetail current = getDetailForUpdate(skillId);
         if (current.archivedAt() != null) throw ApiException.conflict("SKILL_ARCHIVED", "Restore this Skill before publishing it");
         boolean enabled = "PUBLISHED".equals(request.status());
@@ -281,7 +280,7 @@ public class SkillAdminController {
     @PostMapping("/{skillId}/archive")
     @Transactional
     public SkillDetail archive(@RequestAttribute UUID userId, @PathVariable UUID skillId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.publish", "skills");
         SkillDetail current = getDetailForUpdate(skillId);
         if (current.archivedAt() != null) return current;
         jdbc.update("update skill_definition set enabled = false, archived_at = now(), updated_at = now() where id = ?", skillId);
@@ -292,7 +291,7 @@ public class SkillAdminController {
     @PostMapping("/{skillId}/restore")
     @Transactional
     public SkillDetail restore(@RequestAttribute UUID userId, @PathVariable UUID skillId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "skills.publish", "skills");
         SkillDetail current = getDetailForUpdate(skillId);
         if (current.archivedAt() == null) return current;
         jdbc.update("update skill_definition set archived_at = null, enabled = false, updated_at = now() where id = ?", skillId);
@@ -300,63 +299,10 @@ public class SkillAdminController {
         return getDetail(skillId);
     }
 
-    @GetMapping("/projects")
-    public List<ProjectSkill> projects(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
-        return jdbc.query("select id, title from novel_project where deleted_at is null order by title, id",
-                (rs, row) -> new ProjectSkill(rs.getObject("id", UUID.class), rs.getString("title"), false, false));
-    }
-
-    @GetMapping("/{skillId}/projects")
-    public List<ProjectSkill> skillProjects(@RequestAttribute UUID userId, @PathVariable UUID skillId) {
-        requireAdmin(userId);
-        getDetail(skillId);
-        return jdbc.query("""
-                select p.id, p.title,
-                       (s.enabled and s.archived_at is null and coalesce(ps.enabled, true)) as enabled,
-                       ps.project_id is not null as overridden
-                  from novel_project p
-                  left join project_skill ps on ps.project_id = p.id and ps.skill_id = ?
-                  join skill_definition s on s.id = ?
-                 where p.deleted_at is null
-                 order by p.title, p.id
-                """, (rs, row) -> new ProjectSkill(rs.getObject("id", UUID.class), rs.getString("title"),
-                rs.getBoolean("enabled"), rs.getBoolean("overridden")), skillId, skillId);
-    }
-
-    @PutMapping("/{skillId}/projects/{projectId}")
-    @Transactional
-    public ProjectSkill setProjectEnabled(@RequestAttribute UUID userId, @PathVariable UUID skillId,
-                                          @PathVariable UUID projectId, @Valid @RequestBody ProjectEnabledRequest request) {
-        requireAdmin(userId);
-        SkillDetail skill = getDetailForUpdate(skillId);
-        if (skill.archivedAt() != null) throw ApiException.conflict("SKILL_ARCHIVED", "Restore this Skill before changing project access");
-        String projectTitle = jdbc.query("select title from novel_project where id = ? and deleted_at is null",
-                (rs, row) -> rs.getString(1), projectId).stream().findFirst()
-                .orElseThrow(() -> ApiException.notFound("Project not found"));
-        jdbc.update("""
-                insert into project_skill(project_id, skill_id, enabled) values (?, ?, ?)
-                on conflict(project_id, skill_id) do update set enabled = excluded.enabled
-                """, projectId, skillId, request.enabled());
-        audit.record("ADMIN_SKILL_PROJECT_ACCESS", userId, projectId, skillId,
-                Map.of("skillName", skill.skillName(), "enabled", request.enabled()));
-        return new ProjectSkill(projectId, projectTitle, request.enabled(), true);
-    }
-
-    @DeleteMapping("/{skillId}/projects/{projectId}")
-    @Transactional
-    public void clearProjectEnabled(@RequestAttribute UUID userId, @PathVariable UUID skillId, @PathVariable UUID projectId) {
-        requireAdmin(userId);
-        SkillDetail skill = getDetailForUpdate(skillId);
-        if (skill.archivedAt() != null) throw ApiException.conflict("SKILL_ARCHIVED", "Restore this Skill before changing project access");
-        int deleted = jdbc.update("delete from project_skill where skill_id = ? and project_id = ?", skillId, projectId);
-        if (deleted > 0) audit.record("ADMIN_SKILL_PROJECT_ACCESS_RESET", userId, projectId, skillId, Map.of("skillName", skill.skillName()));
-    }
-
     private SkillListItem mapListItem(ResultSet rs) throws SQLException {
         return new SkillListItem(rs.getObject("id", UUID.class), rs.getString("skill_name"), rs.getString("title"),
                 rs.getString("description"), rs.getBoolean("builtin"), rs.getBoolean("enabled"),
-                rs.getString("archived_at"), rs.getInt("version"), rs.getInt("project_count"),
+                rs.getString("archived_at"), rs.getInt("version"),
                 rs.getString("bundle_type"), rs.getString("source_path"), rs.getInt("module_count"),
                 rs.getInt("resource_count"),
                 rs.getString("created_at"), rs.getString("updated_at"));
@@ -379,7 +325,7 @@ public class SkillAdminController {
                 """, (rs, row) -> new SkillAsset(rs.getString(1), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getBoolean(6)), skillId, item.version());
         String instructions = versions.isEmpty() ? "" : versions.getFirst().instructions();
         return new SkillDetail(item.id(), item.skillName(), item.title(), item.description(), item.builtin(), item.enabled(),
-                item.archivedAt(), item.version(), instructions, versions, item.projectCount(), item.bundleType(),
+                item.archivedAt(), item.version(), instructions, versions, item.bundleType(),
                 item.sourcePath(), item.moduleCount(), item.resourceCount(), modules, assets, item.createdAt(), item.updatedAt());
     }
 
@@ -449,9 +395,4 @@ public class SkillAdminController {
         return getDetail(skillId);
     }
 
-    private void requireAdmin(UUID userId) {
-        String role = jdbc.query("select role from app_user where id = ?", (rs, row) -> rs.getString(1), userId)
-                .stream().findFirst().orElseThrow(ApiException::forbidden);
-        if (!"ADMIN".equals(role)) throw ApiException.forbidden();
-    }
 }

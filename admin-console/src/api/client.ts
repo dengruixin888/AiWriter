@@ -169,13 +169,9 @@ apiClient.interceptors.response.use(
           site_name: 'AiWriter', site_subtitle: 'AI 长篇网文写作管理台',
           custom_menu_items: [], ops_monitoring_enabled: false,
           ops_realtime_monitoring_enabled: false, ops_query_mode_default: 'auto',
-          registration_enabled: true, payment_enabled: true,
+          registration_enabled: true, payment_enabled: false,
         } })
       }
-      if (status === 404 && error.config?.method === 'get' && url === '/admin/payment/config') {
-        return Promise.resolve({ ...error.response, data: { enabled: true, data: { enabled: true } } })
-      }
-
       // Validate `data` shape to avoid HTML error pages breaking our error handling.
       const apiData = (typeof data === 'object' && data !== null ? data : {}) as Record<string, any>
 

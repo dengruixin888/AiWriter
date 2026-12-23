@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../../frontend-bridge.js", import.meta.url), "utf8");
-const agentRuntime = fs.readFileSync(new URL("../../assets/agent-runtime.js", import.meta.url), "utf8");
+const agentRuntime = fs.readFileSync(new URL("../web-dist/assets/agent-runtime.js", import.meta.url), "utf8");
 const stagedBridge = fs.readFileSync(new URL("../web-dist/frontend-bridge.js", import.meta.url), "utf8");
 assert.equal(stagedBridge, source, "staged bridge should match the source bridge");
 

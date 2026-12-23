@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -10,9 +10,6 @@ const api = vi.hoisted(() => ({
   setStatus: vi.fn(),
   archive: vi.fn(),
   restore: vi.fn(),
-  projects: vi.fn(),
-  setProjectEnabled: vi.fn(),
-  clearProjectEnabled: vi.fn(),
 }))
 vi.mock('@/api/admin/prompts', () => ({ promptsAdminApi: api }))
 import PromptRegistryView from '../PromptRegistryView.vue'
@@ -26,7 +23,6 @@ const row = {
   enabled: false,
   archivedAt: null,
   version: 1,
-  projectCount: 0,
   createdAt: '2026-10-01T00:00:00Z',
   updatedAt: '2026-10-01T00:00:00Z',
 }
@@ -63,18 +59,17 @@ describe('PromptRegistryView', () => {
       pageSize: query.pageSize || 20,
     }))
     api.detail.mockResolvedValue(detail)
-    api.projects.mockResolvedValue([
-      { id: 'proj-1', title: '全职高手', enabled: false, overridden: false },
-    ])
     api.create.mockResolvedValue({ ...detail, id: 'prompt-new', promptKey: 'prompt_new' })
     api.update.mockResolvedValue({ ...detail, version: 2, content: '更新后的提示词内容', versions: [] })
-    api.setStatus.mockResolvedValue({ ...detail, enabled: true })
+    api.setStatus.mockImplementation((_id: string, status: 'PUBLISHED' | 'DRAFT') =>
+      Promise.resolve({ ...detail, enabled: status === 'PUBLISHED' }),
+    )
     api.archive.mockResolvedValue({ ...detail, archivedAt: '2026-10-02T00:00:00Z', enabled: false })
     api.restore.mockResolvedValue({ ...detail, archivedAt: null, enabled: false })
-    api.setProjectEnabled.mockImplementation((promptId: string, projectId: string, enabled: boolean) =>
-      Promise.resolve({ id: projectId, title: '全职高手', enabled, overridden: true }),
-    )
-    api.clearProjectEnabled.mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('loads the prompt list and keeps list context in the URL while opening a detail', async () => {
@@ -88,8 +83,11 @@ describe('PromptRegistryView', () => {
 
     expect(api.detail).toHaveBeenCalledWith('prompt-1')
     expect(router.currentRoute.value.query).toMatchObject({ q: 'scene', status: 'draft', page: '2', prompt: 'prompt-1' })
-    expect(wrapper.text()).toContain('版本历史')
-    expect(wrapper.text()).toContain('作品发放')
+    const drawer = wrapper.get('aside[aria-label="提示词详情"]')
+    expect(drawer.get('.registry-status').text()).toBe('草稿 / 已停用')
+    expect(drawer.find('pre').text()).toBe(detail.content)
+    expect(drawer.text()).toContain('当前内容 · v1')
+    expect(drawer.text()).toContain('版本历史')
   })
 
   it('creates prompt content as a draft through the API', async () => {
@@ -131,44 +129,74 @@ describe('PromptRegistryView', () => {
     expect(wrapper.text()).toContain('提示词版本保存失败')
   })
 
-  it('changes project distribution mode between inherit and overridden', async () => {
+  it('keeps the draft available for retry when publishing fails', async () => {
+    api.setStatus.mockRejectedValue(new Error('提示词发布失败'))
     const { wrapper } = await mountView('/admin/prompts?prompt=prompt-1')
+    const drawer = wrapper.get('aside[aria-label="提示词详情"]')
+
+    await drawer.findAll('button').find((button) => button.text() === '发布')!.trigger('click')
     await flushPromises()
 
-    const projectSelect = wrapper.find('select[aria-label="作品 全职高手 中的 场景润色 发放方式"]')
-    expect(projectSelect.exists()).toBe(true)
+    expect(api.setStatus).toHaveBeenCalledWith('prompt-1', 'PUBLISHED')
+    expect(api.list).toHaveBeenCalledTimes(1)
+    expect(drawer.get('[role="alert"]').text()).toBe('提示词发布失败')
+    expect(drawer.get('.registry-status').text()).toBe('草稿 / 已停用')
+    expect(drawer.findAll('button').some((button) => button.text() === '发布' && button.attributes('disabled') === undefined)).toBe(true)
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  })
 
-    // Select "单独启用"
-    await projectSelect.setValue('enabled')
-    await flushPromises()
-    expect(api.setProjectEnabled).toHaveBeenCalledWith('prompt-1', 'proj-1', true)
-    expect(wrapper.text()).toContain('全职高手 的提示词发放方式已保存。')
+  it('leaves a published prompt unchanged when disabling or archiving is cancelled', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    api.detail.mockResolvedValue({ ...detail, enabled: true })
+    const { wrapper } = await mountView('/admin/prompts?prompt=prompt-1')
+    const drawer = wrapper.get('aside[aria-label="提示词详情"]')
 
-    // Select "继承全局"
-    await projectSelect.setValue('inherit')
+    await drawer.findAll('button').find((button) => button.text() === '停用')!.trigger('click')
+    await drawer.findAll('button').find((button) => button.text() === '归档')!.trigger('click')
     await flushPromises()
-    expect(api.clearProjectEnabled).toHaveBeenCalledWith('prompt-1', 'proj-1')
+
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(api.setStatus).not.toHaveBeenCalled()
+    expect(api.archive).not.toHaveBeenCalled()
+    expect(api.list).toHaveBeenCalledTimes(1)
+    expect(drawer.get('.registry-status').text()).toBe('已发布')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('handles publishing, disabling, archiving and restoring', async () => {
-    window.confirm = () => true
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { wrapper } = await mountView('/admin/prompts?prompt=prompt-1')
-    await flushPromises()
+    const drawer = wrapper.get('aside[aria-label="提示词详情"]')
 
-    // Publish
-    const publishBtn = wrapper.findAll('button').find((btn) => btn.text() === '发布')
-    expect(publishBtn).toBeDefined()
-    await publishBtn!.trigger('click')
+    await drawer.findAll('button').find((button) => button.text() === '发布')!.trigger('click')
     await flushPromises()
-    expect(api.setStatus).toHaveBeenCalledWith('prompt-1', 'PUBLISHED')
+    expect(api.setStatus).toHaveBeenNthCalledWith(1, 'prompt-1', 'PUBLISHED')
+    expect(drawer.get('.registry-status').text()).toBe('已发布')
     expect(wrapper.text()).toContain('提示词已发布。')
+    expect(api.list).toHaveBeenCalledTimes(2)
 
-    // Archive
-    const archiveBtn = wrapper.findAll('button').find((btn) => btn.text() === '归档')
-    expect(archiveBtn).toBeDefined()
-    await archiveBtn!.trigger('click')
+    await drawer.findAll('button').find((button) => button.text() === '停用')!.trigger('click')
+    await flushPromises()
+    expect(api.setStatus).toHaveBeenNthCalledWith(2, 'prompt-1', 'DRAFT')
+    expect(drawer.get('.registry-status').text()).toBe('草稿 / 已停用')
+    expect(wrapper.text()).toContain('提示词已停用。')
+    expect(api.list).toHaveBeenCalledTimes(3)
+
+    await drawer.findAll('button').find((button) => button.text() === '归档')!.trigger('click')
     await flushPromises()
     expect(api.archive).toHaveBeenCalledWith('prompt-1')
+    expect(drawer.get('.registry-status').text()).toBe('已归档')
     expect(wrapper.text()).toContain('提示词已归档。')
+    expect(api.list).toHaveBeenCalledTimes(4)
+    expect(drawer.findAll('button').some((button) => button.text() === '发布')).toBe(false)
+
+    await drawer.findAll('button').find((button) => button.text() === '恢复')!.trigger('click')
+    await flushPromises()
+    expect(api.restore).toHaveBeenCalledWith('prompt-1')
+    expect(drawer.get('.registry-status').text()).toBe('草稿 / 已停用')
+    expect(wrapper.text()).toContain('提示词已恢复为草稿。')
+    expect(api.list).toHaveBeenCalledTimes(5)
+    expect(drawer.findAll('button').some((button) => button.text() === '发布')).toBe(true)
+    expect(confirm).toHaveBeenCalledTimes(2)
   })
 })

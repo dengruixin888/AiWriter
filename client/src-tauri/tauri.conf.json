@@ -4,7 +4,7 @@
   "version": "2.2.0",
   "identifier": "com.mochang.mzai",
   "build": {
-    "devUrl": "http://127.0.0.1:5173/?backend=1",
+    "devUrl": "http://127.0.0.1:4173/",
     "frontendDist": "../web-dist",
     "windows": {
       "staticVCRuntime": true

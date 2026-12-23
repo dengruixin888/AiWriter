@@ -120,3 +120,17 @@ describe('resolveRouteDocumentTitle 站点类型', () => {
     expect(title).toBe('充值/订阅 - EzouAPI')
   })
 })
+
+describe('AiWriter payment route titles', () => {
+  it.each(['recharge_only', 'subscription_only', 'recharge_and_subscription'] as const)('keeps the membership and points title in %s mode', billingMode => {
+    const route = { name: PURCHASE_ROUTE_NAME, params: {}, meta: { title: '会员与积分' } }
+    expect(resolveRouteMetaKeys(route, { billingMode }).titleKey).toBeUndefined()
+    expect(resolveRouteDocumentTitle(route, 'AiWriter', [], { billingMode })).toBe('会员与积分 - AiWriter')
+  })
+
+  it.each(['PaymentQRCode', 'PaymentResult'])('uses a neutral order title for %s', name => {
+    const route = { name, params: {}, meta: { title: '支付订单' } }
+    expect(resolveRouteMetaKeys(route).titleKey).toBeUndefined()
+    expect(resolveRouteDocumentTitle(route, 'AiWriter')).toBe('支付订单 - AiWriter')
+  })
+})

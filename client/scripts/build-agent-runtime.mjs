@@ -18,3 +18,8 @@ await build({
   logLevel: "info",
 });
 fs.copyFileSync(output, path.join(root, "web-dist", "assets", "agent-runtime.js"));
+await build({
+  entryPoints: [path.join(root, "src", "preview-library.ts")],
+  outfile: path.join(root, "web-dist", "assets", "preview-library.js"),
+  bundle: true, format: "iife", globalName: "AiWriterLocalEdition", target: "es2020", minify: true
+});

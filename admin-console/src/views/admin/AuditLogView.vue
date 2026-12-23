@@ -1,6 +1,9 @@
 <template>
   <AppLayout>
     <TablePageLayout>
+      <template #actions>
+        <ConsolePageHeading title="操作审计" eyebrow="ORGANIZATION / ACTIVITY" description="追踪管理操作，查看成员、权限与业务变更记录。" :count="total" />
+      </template>
       <!-- Filters -->
       <template #filters>
         <div class="card p-4 sm:p-6">
@@ -357,6 +360,7 @@ import { useI18n } from 'vue-i18n'
 import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import ConsolePageHeading from '@/components/layout/ConsolePageHeading.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'

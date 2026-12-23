@@ -27,24 +27,12 @@ mvn spring-boot:run
 
 Production disables Swagger/OpenAPI, requires explicit database and cryptographic secrets, and exposes health plus Prometheus endpoints. The versioned API contract is in `docs/openapi.yaml`.
 
-## Release client artifacts
+## Storage and deployment
 
-```powershell
-cd ..\client
-$env:RUSTUP_TOOLCHAIN = "1.98.0-x86_64-pc-windows-msvc"
-npm run tauri:build
-```
+V41 restores the optional billing tables. V42 unifies the file view and project sync journal. V43 adds scoped admin roles, task assignments and approval requests. V44 adds community versions, support threads, model pricing and the points ledger.
 
-The build produces `client/src-tauri/target/release/bundle/msi/AiWriter_2.2.0_x64_en-US.msi` and `client/src-tauri/target/release/bundle/nsis/AiWriter_2.2.0_x64-setup.exe`.
+V45 adds encrypted payment channels, versioned order snapshots, durable payment and refund results, and transactional entitlement delivery. Checkout remains disabled by default. See [payment migration](../docs/PAYMENT_MODULE_MIGRATION.md) for supported channels, API routes, configuration and recovery limits.
 
-## Local-first client mode
+Run `mvn test` with Docker available, or set `AIWRITER_TEST_DB_URL` to a disposable empty PostgreSQL database on `127.0.0.1` and `AIWRITER_TEST_DB_PASSWORD` for its `aiwriter` user. The migration test checks fresh installation and upgrades, then starts a loopback HTTP server to verify authenticated user and staff workflows against the migrated database. Check that `DatabaseMigrationIntegrationTest` ran without skips. It skips when neither database option is available.
 
-The recovered desktop UI can run against this control plane with:
-
-```text
-http://127.0.0.1:5173/?backend=1
-```
-
-In this mode the browser/Tauri bridge keeps the Agent loop, Skills, provider URL, model, and API key on the client. Before a remote custom-provider request, the client sends an empty `POST /api/v1/entitlements/custom-model/access`; prompts, manuscript context, model responses, and provider credentials go directly between the client and the configured provider. The server provides accounts, entitlement checks, synchronization, backups, Skill catalog, and admin APIs.
-
-The static preview without `backend=1` keeps the original recovered mock behavior.
+Production requires application secrets, a working mail configuration for verification, and an explicitly verified first administrator. See [deployment](../docs/OVERSEAS_DEPLOYMENT.md) before upgrading an older database. Build the Windows NSIS installer from `../client` using `npm run tauri:build` with the pinned Rust toolchain.

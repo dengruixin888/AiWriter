@@ -1,12 +1,16 @@
 ---
 name: aiwriter-cloud-ops
 description: >-
-  Use this skill whenever the user asks to inspect, update, deploy, debug, or manage the AiWriter cloud server (199.7.140.15),
+  Use this skill whenever the user asks to inspect, update, deploy, debug, or manage the AiWriter cloud server,
   including backend jar hot-reload, admin console deployment, docker containers (backend, postgres, redis), database inspection,
   billing configuration, client release builds, download station hosting, and app version control.
 ---
 
 # AiWriter 云端服务器运维与管理指南
+
+2026 年 12 月 16 日更新。当前生产部署使用用户指定的 MCP cloudssh 服务器 9（帷云-美国，50.2.59.47），正式域名为 `writer.aixoai.com`。当日 11 时 50 分 27 秒 UTC 已切换至 `20261216-payment-entry`。生产 Compose 仍位于 `/opt/aiwriter/releases/20261215/source`，文件为 `docker-compose.server.yml`，环境文件为 `.env.prod`，项目名为 `source`。镜像 `aiwriter-backend:20261216-payment-entry` 通过 `/opt/aiwriter/releases/20261216-payment-entry/deployment.override.yml` 指定，后续重建或更新必须同时用 `-f` 传入原 Compose 和此覆盖文件。后端绑定 `127.0.0.1:18081`，已有 Caddy 负责 HTTPS。当前后端与后台源码分别位于新 release 的 `source/backend` 和 `source/admin-console`，前端资源位于 `caddy_data` 卷的 `/data/aiwriter/releases/20261216-payment-entry`。HTML 响应使用 `Cache-Control: no-cache`，带哈希资源在源站使用长期缓存。隔离生产数据库副本升级 V45 及正式 V45 迁移均通过，后端健康，原数据、密钥和数据卷保留。环境与数据库支付开关均关闭，SMTP 尚未配置。所有者管理员账号为 `admin@aixoai.com`，已有管理员会话完成线上支付管理、会员与订单页面验收，公网 120 个资源哈希及关闭下单检查通过。临时验证环境已清理。账号网站提供“会员与积分” `/purchase`、“我的订单” `/orders`，后台入口为“成员与权益 → 支付管理” `/admin/payment`。写作端本地联网构建已做浏览器视觉检查，未发布新 EXE。域名配置见 `E:/AiWriter/ops/caddy/writer-domain-fix.md`，支付入口部署与回退记录见 `E:/AiWriter/ops/caddy/payment-entry-20261216.md`，上一版后台记录见 `E:/AiWriter/ops/caddy/console-redesign-20261216.md`。
+
+下文的 `199.7.140.15`、`aixora.store`、Paramiko、Nginx 和旧目录布局描述历史部署。当前连接、更新与核验以本段信息及部署记录为准。保留现有项目名、数据卷和密钥，读取最新配置后再操作，避免覆盖同机其他服务。
 
 本技能规定了对 AiWriter 线上海外服务器（199.7.140.15）进行自动化运维、远程连接、服务热更、客户端打包发布与数据库管理的标准操作规范。
 

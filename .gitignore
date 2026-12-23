@@ -40,3 +40,7 @@ __pycache__/
 coverage/
 .playwright-cli/
 output/
+
+# Emitted by the admin TypeScript project reference
+/admin-console/vite.config.js
+/admin-console/vite.config.d.ts

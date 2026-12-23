@@ -1,0 +1,11 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import ConsolePageHeading from '@/components/layout/ConsolePageHeading.vue'
+import { writerPaymentAPI, formatMinorAmount, paymentStatus, type PaymentOrderPage } from '@/api/aiwriterPayment'
+import './writerPayment.css'
+const result = ref<PaymentOrderPage>({ items: [], total: 0, page: 1, page_size: 20 }), loading = ref(false), error = ref('')
+async function load(page = result.value.page) { loading.value = true; error.value = ''; try { result.value = await writerPaymentAPI.orders(page) } catch (e: any) { error.value = e?.message || '订单列表读取失败' } finally { loading.value = false } }
+onMounted(() => void load(1))
+</script>
+<template><AppLayout><div class="writer-payment"><ConsolePageHeading title="我的订单" eyebrow="MEMBERSHIP / ORDERS" description="查看会员、积分购买记录和权益到账状态。"><button class="btn btn-secondary" :disabled="loading" @click="load()">刷新订单</button><RouterLink to="/purchase" class="btn btn-primary">购买会员与积分</RouterLink></ConsolePageHeading><p v-if="error" role="alert">{{ error }}</p><section v-if="loading" role="status">正在读取订单</section><section v-else-if="!result.items.length" class="payment-empty"><h2>还没有支付订单</h2><p>购买会员或充值积分后，可以在这里跟进状态。</p></section><section v-else class="payment-table"><table><thead><tr><th>内容</th><th>订单号</th><th>金额</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody><tr v-for="order in result.items" :key="order.id"><td>{{ order.name }}</td><td>{{ order.id.slice(0, 12) }}</td><td>{{ formatMinorAmount(order.amount_minor, order.currency) }}</td><td>{{ paymentStatus(order) }}</td><td>{{ order.created_at ? new Date(order.created_at).toLocaleString('zh-CN') : '—' }}</td><td><RouterLink :to="{ path: '/payment/qrcode', query: { order_id: order.id } }" class="btn btn-secondary btn-sm">查看订单</RouterLink></td></tr></tbody></table></section><div v-if="result.total" class="payment-pager"><button class="btn btn-secondary" :disabled="loading || result.page <= 1" @click="load(result.page - 1)">上一页</button><span>第 {{ result.page }} / {{ Math.max(1, Math.ceil(result.total / result.page_size)) }} 页 · 共 {{ result.total }} 笔</span><button class="btn btn-secondary" :disabled="loading || result.page * result.page_size >= result.total" @click="load(result.page + 1)">下一页</button></div></div></AppLayout></template>

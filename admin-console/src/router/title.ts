@@ -48,7 +48,8 @@ export function resolveRouteMetaKeys(
   route: Pick<RouteLocationNormalizedLoaded, 'name' | 'meta'>,
   options: RouteTitleOptions = {},
 ): RouteMetaKeys {
-  if (route.name === PURCHASE_ROUTE_NAME) {
+  // Only the legacy purchase page's translated title follows its billing mode.
+  if (route.name === PURCHASE_ROUTE_NAME && route.meta.titleKey === 'nav.buySubscription') {
     if (options.billingMode === 'recharge_only') {
       return { titleKey: 'nav.recharge', descriptionKey: 'purchase.rechargeDescription' }
     }

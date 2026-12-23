@@ -18,7 +18,7 @@ describe('Skills admin API', () => {
     expect(result).toEqual(page)
   })
 
-  it('uses separate create, immutable-version update, lifecycle and project override endpoints', async () => {
+  it('uses separate create, immutable-version update and lifecycle endpoints', async () => {
     client.post.mockResolvedValue({ data: { id: 'skill-1' } })
     client.put.mockResolvedValue({ data: { id: 'skill-1', version: 2 } })
     client.patch.mockResolvedValue({ data: { id: 'skill-1', enabled: true } })
@@ -27,8 +27,6 @@ describe('Skills admin API', () => {
     await skillsAdminApi.setStatus('skill-1', 'PUBLISHED')
     await skillsAdminApi.archive('skill-1')
     await skillsAdminApi.restore('skill-1')
-    await skillsAdminApi.setProjectEnabled('skill-1', 'project-1', false)
-    await skillsAdminApi.clearProjectEnabled('skill-1', 'project-1')
 
     expect(client.post).toHaveBeenNthCalledWith(1, '/admin/skills', {
       skillName: 'skill_hook', title: 'Hook', description: 'Description', instructions: 'v1',
@@ -37,7 +35,13 @@ describe('Skills admin API', () => {
     expect(client.patch).toHaveBeenCalledWith('/admin/skills/skill-1/status', { status: 'PUBLISHED' })
     expect(client.post).toHaveBeenNthCalledWith(2, '/admin/skills/skill-1/archive')
     expect(client.post).toHaveBeenNthCalledWith(3, '/admin/skills/skill-1/restore')
-    expect(client.put).toHaveBeenLastCalledWith('/admin/skills/skill-1/projects/project-1', { enabled: false })
-    expect(client.delete).toHaveBeenCalledWith('/admin/skills/skill-1/projects/project-1')
+    expect(client.put).toHaveBeenCalledTimes(1)
+    expect(client.delete).not.toHaveBeenCalled()
+  })
+
+  it('keeps private project access outside the admin API', () => {
+    for (const method of ['projects', 'skillProjects', 'setProjectEnabled', 'clearProjectEnabled']) {
+      expect(skillsAdminApi).not.toHaveProperty(method)
+    }
   })
 })

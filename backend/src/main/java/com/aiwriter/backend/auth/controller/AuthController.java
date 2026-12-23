@@ -54,7 +54,11 @@ public class AuthController {
         if (requireEmailVerification) {
             try {
                 emailService.sendVerification(email, verificationToken);
-            } catch (Exception ignored) {}
+            } catch (org.springframework.mail.MailException error) {
+                throw new ApiException("VERIFICATION_DELIVERY_FAILED",
+                        "Verification email could not be sent. Please try again later.",
+                        org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+            }
         }
         audit.record("AUTH_REGISTER", id, null, id, Map.of("email", email));
         Map<String, Object> response = new LinkedHashMap<>();

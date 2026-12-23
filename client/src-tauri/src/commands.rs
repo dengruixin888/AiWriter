@@ -1,3 +1,6 @@
+#[path = "book_archive.rs"]
+pub mod book_archive;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -61,9 +64,30 @@ pub fn emit_model_catalog_updated(
 }
 
 fn data_dir() -> PathBuf {
+    if let Some(profile) = profile_dir() {
+        return profile;
+    }
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("AiWriter")
+}
+fn profile_dir() -> Option<PathBuf> {
+    std::env::var_os("AIWRITER_PROFILE_DIR")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+}
+
+fn credential_entry(key: &str) -> Result<keyring::Entry, String> {
+    let service = match profile_dir() {
+        Some(path) => {
+            use std::hash::{DefaultHasher, Hash, Hasher};
+            let mut hash = DefaultHasher::new();
+            path.hash(&mut hash);
+            format!("AiWriter-{:016x}", hash.finish())
+        }
+        None => "AiWriter".to_string(),
+    };
+    keyring::Entry::new(&service, &sanitize_key(key)).map_err(|error| error.to_string())
 }
 fn sanitize_key(value: &str) -> String {
     value
@@ -126,13 +150,8 @@ pub fn set_book_access(
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let temporary = path.with_extension("json.tmp");
     let content = serde_json::to_string(&next).map_err(|error| error.to_string())?;
-    std::fs::write(&temporary, content).map_err(|error| error.to_string())?;
-    if path.exists() {
-        std::fs::remove_file(&path).map_err(|error| error.to_string())?;
-    }
-    std::fs::rename(temporary, path).map_err(|error| error.to_string())?;
+    atomic_write(&path, content.as_bytes())?;
     Ok(next)
 }
 
@@ -147,8 +166,7 @@ pub fn app_environment() -> ClientEnvironment {
 
 #[tauri::command]
 pub fn local_secret_get(key: String) -> Result<Option<String>, String> {
-    let entry =
-        keyring::Entry::new("AiWriter", &sanitize_key(&key)).map_err(|error| error.to_string())?;
+    let entry = credential_entry(&key)?;
     match entry.get_password() {
         Ok(value) => Ok(Some(value)),
         Err(keyring::Error::NoEntry) => Ok(None),
@@ -158,8 +176,7 @@ pub fn local_secret_get(key: String) -> Result<Option<String>, String> {
 
 #[tauri::command]
 pub fn local_secret_set(key: String, value: String) -> Result<(), String> {
-    let entry =
-        keyring::Entry::new("AiWriter", &sanitize_key(&key)).map_err(|error| error.to_string())?;
+    let entry = credential_entry(&key)?;
     entry
         .set_password(&value)
         .map_err(|error| error.to_string())
@@ -167,8 +184,7 @@ pub fn local_secret_set(key: String, value: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn local_secret_delete(key: String) -> Result<(), String> {
-    let entry =
-        keyring::Entry::new("AiWriter", &sanitize_key(&key)).map_err(|error| error.to_string())?;
+    let entry = credential_entry(&key)?;
     match entry.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => (),
         Err(error) => return Err(error.to_string()),
@@ -197,12 +213,7 @@ pub fn local_project_write(project_id: String, content: String) -> Result<(), St
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, content).map_err(|error| error.to_string())?;
-    if path.exists() {
-        std::fs::remove_file(&path).map_err(|error| error.to_string())?;
-    }
-    std::fs::rename(temporary, path).map_err(|error| error.to_string())
+    atomic_write(&path, content.as_bytes())
 }
 
 #[tauri::command]
@@ -237,6 +248,8 @@ struct LibraryManifest {
 struct ManifestBook {
     id: String,
     folder: String,
+    #[serde(default)]
+    managed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -376,11 +389,15 @@ fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
     let parent = path.parent().ok_or_else(|| "文件路径无效".to_string())?;
     std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let temporary = parent.join(format!(".aiwriter-{}.tmp", Uuid::new_v4()));
-    std::fs::write(&temporary, contents).map_err(|error| error.to_string())?;
-    if path.exists() {
-        std::fs::remove_file(path).map_err(|error| error.to_string())?;
-    }
-    std::fs::rename(temporary, path).map_err(|error| error.to_string())
+    use std::io::Write;
+    let mut out = std::fs::OpenOptions::new().write(true).create_new(true)
+        .open(&temporary).map_err(|error| error.to_string())?;
+    let result = out.write_all(contents).and_then(|_| out.sync_all());
+    drop(out);
+    // Same-directory replacement: never unlink the last known good copy first.
+    let result = result.and_then(|_| std::fs::rename(&temporary, path));
+    if result.is_err() { let _ = std::fs::remove_file(&temporary); }
+    result.map_err(|error| error.to_string())
 }
 
 fn valid_relative_path(value: &str) -> Result<PathBuf, String> {
@@ -641,6 +658,10 @@ fn trash_book_directory(
 ) -> Result<String, String> {
     let relative = visible_relative_path(&relative.to_string_lossy())?;
     let source = checked_book_directory(book_root, &relative, false)?;
+    move_to_trash(library_root, book_id, &source, &relative)
+}
+
+fn move_to_trash(library_root: &Path, book_id: &str, source: &Path, relative: &Path) -> Result<String, String> {
     let trash = book_trash_directory(library_root, book_id);
     std::fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
     let id = Uuid::new_v4().to_string();
@@ -707,7 +728,7 @@ fn list_book_trash(
         let relative = match visible_relative_path(&record.original_path) {
             Ok(relative)
                 if std::fs::symlink_metadata(entry.join("payload"))
-                    .map(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
+                    .map(|metadata| (metadata.is_dir() || metadata.is_file()) && !metadata.file_type().is_symlink())
                     .unwrap_or(false) =>
             {
                 relative
@@ -718,7 +739,7 @@ fn list_book_trash(
             id: record.id,
             name: relative.to_string_lossy().replace('\\', "/"),
             group: LIBRARY_ROOT_GROUP.to_string(),
-            kind: "folder".into(),
+            kind: if book_id == "_books" { "book" } else if entry.join("payload").is_file() { "file" } else { "folder" }.into(),
             deleted_at: record.deleted_at,
         });
     }
@@ -777,7 +798,7 @@ fn restore_book_directory(
     }
     let payload = entry.join("payload");
     if !std::fs::symlink_metadata(&payload)
-        .map(|metadata| metadata.is_dir() && !metadata.file_type().is_symlink())
+        .map(|metadata| (metadata.is_dir() || metadata.is_file()) && !metadata.file_type().is_symlink())
         .unwrap_or(false)
     {
         return Err("回收站目录内容不存在".into());
@@ -802,7 +823,7 @@ fn scan_root(root: &Path) -> Result<LibraryScan, String> {
     let mut manifest = read_manifest(root)?;
     let mut known = HashMap::new();
     for book in &manifest.books {
-        known.insert(book.folder.clone(), book.id.clone());
+        known.insert(book.folder.clone(), (book.id.clone(), book.managed));
     }
     let mut books = Vec::new();
     let mut skipped = 0;
@@ -827,15 +848,22 @@ fn scan_root(root: &Path) -> Result<LibraryScan, String> {
         let book_root = root.join(&folder);
         let mut files = Vec::new();
         collect_text_files(&book_root, &book_root, &mut files)?;
-        let id = known
+        let (id, was_managed) = known
             .get(&folder)
             .cloned()
-            .unwrap_or_else(|| Uuid::new_v4().to_string());
+            .unwrap_or_else(|| (Uuid::new_v4().to_string(), false));
+        // A recognized book may have had its last chapter moved to the trash.
+        // Old manifests also assigned IDs to unrelated empty directories.
+        let managed = was_managed || !files.is_empty()
+            || manifest.last_opened_book_id.as_deref() == Some(id.as_str())
+            || session_file(&id, root).is_file()
+            || book_trash_directory(root, &id).is_dir();
         next_manifest.push(ManifestBook {
             id: id.clone(),
             folder: folder.clone(),
+            managed,
         });
-        if files.is_empty() {
+        if !managed {
             skipped += 1;
             continue;
         }
@@ -995,14 +1023,12 @@ pub fn local_library_scan() -> Result<Option<LibraryScan>, String> {
 #[tauri::command]
 pub fn local_library_snapshot(book_id: String) -> Result<Vec<LibraryFile>, String> {
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
-    local_library_set_last_opened(book_id.clone())?;
     scan_book_files(&root, &book_id)
 }
 
 #[tauri::command]
 pub fn local_library_tree(book_id: String) -> Result<Vec<LibraryTreeNode>, String> {
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
-    local_library_set_last_opened(book_id.clone())?;
     let manifest = read_manifest(&root)?;
     let (_, book_root) = book_from_manifest(&root, &manifest, &book_id)?;
     collect_library_tree(&book_root, &book_root)
@@ -1039,6 +1065,7 @@ pub fn local_library_delete_folder(book_id: String, path: String) -> Result<Stri
 #[tauri::command]
 pub fn local_library_list_trash(book_id: String) -> Result<Vec<LibraryTrashEntry>, String> {
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
+    if book_id == "_books" { return list_book_trash(&root, "_books"); }
     let manifest = read_manifest(&root)?;
     book_from_manifest(&root, &manifest, &book_id)?;
     list_book_trash(&root, &book_id)
@@ -1047,6 +1074,19 @@ pub fn local_library_list_trash(book_id: String) -> Result<Vec<LibraryTrashEntry
 #[tauri::command]
 pub fn local_library_restore_trash(book_id: String, id: String) -> Result<(), String> {
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
+    if book_id == "_books" {
+        Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+        let entry = trash_entry_directory(&root, "_books", &id);
+        let metadata: LocalTrashRecord = serde_json::from_slice(&std::fs::read(entry.join("entry.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+        let original = std::fs::read_to_string(entry.join("book-id")).map_err(|e|e.to_string())?;
+        let mut manifest = read_manifest(&root)?;
+        if manifest.books.iter().any(|b| b.id == original || b.folder == metadata.original_path) {
+            return Err("同名作品已存在，请先改名".into());
+        }
+        restore_book_directory(&root, "_books", &root, &id)?;
+        manifest.books.push(ManifestBook { id: original, folder: metadata.original_path, managed: true });
+        return write_manifest(&root, &manifest);
+    }
     let manifest = read_manifest(&root)?;
     let (_, book_root) = book_from_manifest(&root, &manifest, &book_id)?;
     restore_book_directory(&root, &book_id, &book_root, &id)
@@ -1055,6 +1095,7 @@ pub fn local_library_restore_trash(book_id: String, id: String) -> Result<(), St
 #[tauri::command]
 pub fn local_library_clear_trash(book_id: String) -> Result<(), String> {
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
+    if book_id == "_books" { return clear_book_trash(&root, "_books"); }
     let manifest = read_manifest(&root)?;
     book_from_manifest(&root, &manifest, &book_id)?;
     clear_book_trash(&root, &book_id)
@@ -1067,6 +1108,7 @@ pub fn local_library_set_last_opened(book_id: String) -> Result<(), String> {
     if !manifest.books.iter().any(|book| book.id == book_id) {
         return Err("作品不存在".into());
     }
+    if manifest.last_opened_book_id.as_ref() == Some(&book_id) { return Ok(()); }
     manifest.last_opened_book_id = Some(book_id);
     write_manifest(&root, &manifest)
 }
@@ -1206,14 +1248,13 @@ pub fn local_library_delete_book(book_id: String) -> Result<(), String> {
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
     let manifest = read_manifest(&root)?;
     let (_, book_root) = book_from_manifest(&root, &manifest, &book_id)?;
-    let trash = root.join(".aiwriter").join("trash");
-    std::fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
-    let target = trash.join(format!(
-        "{}-{}",
-        sanitize_key(&book_id),
-        book_root.file_name().unwrap_or_default().to_string_lossy()
-    ));
-    std::fs::rename(book_root, target).map_err(|error| error.to_string())?;
+    let relative = book_root.strip_prefix(&root).map_err(|e|e.to_string())?;
+    let entry = move_to_trash(&root, "_books", &book_root, relative)?;
+    let identity = trash_entry_directory(&root,"_books",&entry).join("book-id");
+    if let Err(err) = atomic_write(&identity,book_id.as_bytes()) {
+        restore_book_directory(&root,"_books",&root,&entry)?;
+        return Err(err);
+    }
     scan_root(&root).map(|_| ())
 }
 
@@ -1239,7 +1280,7 @@ pub fn local_library_delete_file(
         return Err("文件已被外部修改；未删除文件".into());
     }
     if file.exists() {
-        std::fs::remove_file(file).map_err(|error| error.to_string())?;
+        move_to_trash(&root, &book_id, &file, &valid_relative_path(&path)?)?;
     }
     Ok(())
 }
@@ -1520,6 +1561,25 @@ mod tests {
     }
 
     #[test]
+    fn file_trash_preserves_contents_and_never_overwrites_on_restore() {
+        let library = temp_root();
+        let book = library.join("book");
+        std::fs::create_dir(&book).unwrap();
+        let file = book.join("chapter.md");
+        atomic_write(&file, b"draft").unwrap();
+        atomic_write(&file, b"edited").unwrap();
+        let id = move_to_trash(&library, "book", &file, Path::new("chapter.md")).unwrap();
+        assert_eq!(list_book_trash(&library,"book").unwrap()[0].kind,"file");
+        atomic_write(&file, b"new").unwrap();
+        assert!(restore_book_directory(&library,"book",&book,&id).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(),b"new");
+        std::fs::rename(&file,book.join("new.md")).unwrap();
+        restore_book_directory(&library,"book",&book,&id).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(),b"edited");
+        std::fs::remove_dir_all(library).unwrap();
+    }
+
+    #[test]
     fn relative_paths_reject_traversal_and_accept_nested_files() {
         assert!(valid_relative_path("../outside.md").is_err());
         assert_eq!(
@@ -1542,6 +1602,7 @@ mod tests {
             books: vec![ManifestBook {
                 id: "book".into(),
                 folder: "小说甲".into(),
+                managed: true,
             }],
             ..Default::default()
         };
@@ -1551,6 +1612,7 @@ mod tests {
             books: vec![ManifestBook {
                 id: "book".into(),
                 folder: "小说甲/章节".into(),
+                managed: true,
             }],
             ..Default::default()
         };
@@ -1560,6 +1622,7 @@ mod tests {
             books: vec![ManifestBook {
                 id: "book".into(),
                 folder: ".aiwriter".into(),
+                managed: true,
             }],
             ..Default::default()
         };
@@ -1583,6 +1646,13 @@ mod tests {
             .id
             .clone();
         assert_eq!(first.skipped, 1);
+
+        std::fs::remove_file(root.join("小说甲").join("正文.md")).unwrap();
+        let after_delete = scan_root(&root).unwrap();
+        assert_eq!(after_delete.skipped, 1);
+        assert_eq!(after_delete.books.len(), 1);
+        assert_eq!(after_delete.books[0].id, id);
+        assert_eq!(after_delete.books[0].chapter_count, 0);
 
         std::fs::write(root.join("小说乙").join("notes.txt"), "资料").unwrap();
         let second = scan_root(&root).unwrap();

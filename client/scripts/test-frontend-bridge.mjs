@@ -8,7 +8,7 @@ const source = fs.readFileSync(new URL("../../frontend-bridge.js", import.meta.u
 const stagedBridge = fs.readFileSync(new URL("../web-dist/frontend-bridge.js", import.meta.url), "utf8");
 const sourceHtml = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const stagedHtml = fs.readFileSync(new URL("../web-dist/index.html", import.meta.url), "utf8");
-const agentRuntime = fs.readFileSync(new URL("../../assets/agent-runtime.js", import.meta.url), "utf8");
+const agentRuntime = fs.readFileSync(new URL("../web-dist/assets/agent-runtime.js", import.meta.url), "utf8");
 assert.equal(stagedBridge, source, "staged user bridge should match the project source");
 assert.equal(stagedHtml, sourceHtml, "staged user entry point should match the project source");
 const webDistAssets = new URL("../web-dist/assets/", import.meta.url);
@@ -17,6 +17,23 @@ runtimeSandbox.globalThis = runtimeSandbox;
 vm.runInNewContext(agentRuntime, runtimeSandbox, { filename: "agent-runtime.js" });
 const agentRuntimeApi = runtimeSandbox.AiWriterAgentRuntime;
 function runBridge(code, context, filename) {
+  const session = new Map();
+  context.sessionStorage = {
+    getItem: key => session.get(key) ?? null,
+    setItem: (key, value) => session.set(key, value),
+    removeItem: key => session.delete(key),
+  };
+  const host = context.__TAURI_INTERNALS__;
+  if (host && typeof host.invoke === "function") {
+    const vault = new Map();
+    const invoke = host.invoke.bind(host);
+    host.invoke = async (command, args = {}) => {
+      if (command === "local_secret_get") return vault.get(args.key) ?? null;
+      if (command === "local_secret_set") { vault.set(args.key, args.value); return; }
+      if (command === "local_secret_delete") { vault.delete(args.key); return; }
+      return invoke(command, args);
+    };
+  }
   context.globalThis = context;
   context.AiWriterAgentRuntime = agentRuntimeApi;
   vm.runInNewContext(code, context, { filename });
@@ -115,7 +132,8 @@ runBridge(source, context, "frontend-bridge.js");
 const invoke = context.__AIWRITER_BACKEND__.invoke;
 const recoveryKey = await invoke("agent_resume_key_export");
 assert.match(recoveryKey, /^[A-Za-z0-9_-]{43}$/, "recovery key should be a 256-bit base64url value");
-assert.equal(values.get("aiwriter.secret.agent.resume.recoveryKey"), recoveryKey, "recovery key should be stored only in secret storage");
+assert.equal(values.has("aiwriter.secret.agent.resume.recoveryKey"), false);
+assert.equal(context.sessionStorage.getItem("aiwriter.secret.agent.resume.recoveryKey"), recoveryKey);
 assert.equal(await invoke("agent_resume_key_import", { key: recoveryKey }), true, "a valid recovery key should import");
 await assert.rejects(() => invoke("agent_resume_key_import", { key: "not-a-key" }), /INVALID_AGENT_RECOVERY_KEY/);
 assert.deepEqual(JSON.parse(JSON.stringify(await invoke("begin_book_task"))), { supported: false, route: "workflow" });
@@ -243,7 +261,7 @@ assert.equal(catalog.premium.length, 0);
 catalogUnavailable = true;
 const cachedCatalog = await invoke("llm_catalog", { force: true });
 assert.equal(cachedCatalog.models.length, 0);
-values.set("aiwriter.accessToken", "stale-token");
+context.sessionStorage.setItem("aiwriter.secret.aiwriter.accessToken", "stale-token");
 values.set("aiwriter.refreshToken", "refresh-token");
 refreshScenario = true;
 usage401Remaining = 2;
@@ -253,11 +271,13 @@ const [refreshedUsageA, refreshedUsageB] = await Promise.all([invoke("llm_usage"
 assert.equal(refreshCalls, 1, "concurrent 401 responses should share one refresh request");
 assert.deepEqual(JSON.parse(JSON.stringify(refreshedUsageA)), { items: [] });
 assert.deepEqual(JSON.parse(JSON.stringify(refreshedUsageB)), { items: [] });
-assert.equal(values.get("aiwriter.accessToken"), "fresh-token");
+assert.equal(context.sessionStorage.getItem("aiwriter.secret.aiwriter.accessToken"), "fresh-token");
+assert.equal(values.has("aiwriter.accessToken"), false);
+assert.equal(values.has("aiwriter.refreshToken"), false);
 const usageAuthHeaders = requests.slice(requestStart).filter((request) => request.url.endsWith("/usage")).map((request) => request.options.headers.Authorization);
 assert.deepEqual(usageAuthHeaders, ["Bearer stale-token", "Bearer stale-token", "Bearer fresh-token", "Bearer fresh-token"]);
 refreshScenario = false;
-localStorage.removeItem("aiwriter.accessToken");
+await invoke("account_logout");
 const balance = await invoke("llm_balance");
 assert.equal(balance.totalRemaining, 0);
 assert.equal(balance.usedTokens, 0);

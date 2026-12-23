@@ -84,11 +84,6 @@ public class ProjectExportController {
     private Map<String, String> currentFiles(UUID projectId) {
         Map<String, String> files = new TreeMap<>();
         jdbc.query("select path, content from novel_file_node where project_id = ? and node_type = 'FILE' and deleted_at is null order by path", (rs, row) -> { files.put(rs.getString(1), rs.getString(2)); return null; }, projectId);
-        jdbc.query("select file_path, operation, content from project_sync_change c where project_id = ? and server_revision = (select max(server_revision) from project_sync_change x where x.project_id = c.project_id and x.file_path = c.file_path)", (rs, row) -> {
-            String path = rs.getString(1);
-            if ("DELETE".equals(rs.getString(2))) files.remove(path); else files.put(path, rs.getString(3));
-            return null;
-        }, projectId);
         return files;
     }
 }

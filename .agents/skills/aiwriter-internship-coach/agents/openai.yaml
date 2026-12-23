@@ -1,0 +1,4 @@
+interface:
+  display_name: "AiWriter 30天实习教练"
+  short_description: "按真实日期带你梳理AiWriter实际实现，在追踪代码、实操和验证中学习并准备实习"
+  default_prompt: "使用 $aiwriter-internship-coach 核对真实日期并读取进度，带我在梳理AiWriter现有实现的过程中完成今天的学习、实操和记录。"

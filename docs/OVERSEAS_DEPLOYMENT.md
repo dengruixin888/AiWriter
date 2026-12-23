@@ -1,5 +1,7 @@
 # WriterX (AiWriter) 海外生产环境部署与运维手册
 
+当前生产部署于 2026 年 12 月 16 日完成，使用 MCP cloudssh 保存的服务器 9（帷云-美国，50.2.59.47），域名为 `writer.aixoai.com`。后端源码位于 `/opt/aiwriter/releases/20261215/source`，使用该目录的 `docker-compose.server.yml` 和 `.env.prod`，项目名为 `source`。已有 Caddy 负责 HTTPS，后端绑定 `127.0.0.1:18081`。新版后台源码位于 `/opt/aiwriter/releases/20261216-console/source/admin-console`，前端位于 `caddy_data` 卷的 `/data/aiwriter/releases/20261216-console`。支付保持关闭，SMTP 尚未配置。所有者管理员登录账号为 `admin@aixoai.com`，已验证登录和管理权限。初次配置见 [域名部署记录](../ops/caddy/writer-domain-fix.md)，当前后台的备份、缓存配置及验收见 [后台重构发布记录](../ops/caddy/console-redesign-20261216.md)。下文提供通用部署示例。
+
 本手册专门面向海外云主机（如 AWS EC2、DigitalOcean Droplet、Hetzner、阿里云国际站等）提供标准化部署流程。
 
 ---
@@ -35,83 +37,38 @@ mkdir -p /opt/writerx && cd /opt/writerx
 git clone <your-private-repo-url> .
 ```
 
-### 步骤 2：生成生产安全密钥
-在服务器上执行密钥生成工具（需要 Node.js 18+ 或在本地生成后上传 `.env.prod`）：
-```bash
-node ops/generate-secrets.mjs
-```
-该脚本会自动生成高强度且格式规范的 `.env.prod`，内容包含：
-- RSA 2048 JWT 密钥对（Base64 PKCS#8 & X.509）；
-- 64 位 AES 存储加密密钥；
-- 强随机数据库、Redis 密码及 Webhook 密钥。
+### 步骤 2 准备配置和前端产物
 
-> [!CAUTION]
-> 请妥善物理备份 `.env.prod` 中的 `AIWRITER_ENCRYPTION_KEY`。一旦遗失，数据库中所有加密存储的用户凭据均无法解密。
-
-### 步骤 3：构建并启动生产服务栈
-```bash
-docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
-```
-
-查看各服务健康状态：
-```bash
-docker compose -f docker-compose.prod.yml ps
-```
-正常输出应显示：
-- `aiwriter-prod-postgres` (healthy)
-- `aiwriter-prod-redis` (healthy)
-- `aiwriter-prod-backend` (running / healthy)
-- `aiwriter-prod-gateway` (running)
-
----
-
-## 4. 服务健康检查与验证
-
-在公网或服务器本地执行拨测：
+新环境可执行 `node ops/generate-secrets.mjs` 生成 `.env.prod`。已有部署请沿用原有密钥，另行备份 `AIWRITER_ENCRYPTION_KEY`、数据库和技能文件。默认开启邮箱验证，需要配置可投递的 SMTP 和发件地址。SMTP 拒收验证邮件时，注册事务回滚并返回 `VERIFICATION_DELIVERY_FAILED`，恢复投递后可用同一邮箱重新注册。启动后注册并验证首位管理员的邮箱，再设置 `AIWRITER_BOOTSTRAP_ADMIN_EMAIL` 并重启后端。确认授权后清空该变量。已有管理员时初始化会跳过。
 
 ```bash
-# 1. 验证后端健康探针
-curl -i http://localhost/actuator/health
-# 应返回: HTTP/1.1 200 OK, {"status":"UP"}
-
-# 2. 验证敏感端点是否已被网关屏蔽
-curl -i http://localhost/actuator/metrics
-# 应返回: HTTP/1.1 403 Forbidden
-
-# 3. 验证管理后台静态托管
-curl -i http://localhost/admin/
-# 应返回: HTTP/1.1 200 OK (HTML 内容)
+cd admin-console
+pnpm install --frozen-lockfile
+pnpm run build
+cd ..
+docker compose --env-file .env.prod -f docker-compose.prod.yml config --quiet
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
 ```
 
----
+基础网关监听 80，适合接在已终止 TLS 的代理后。需要网关自身处理 HTTPS 时，在 `.env.prod` 中配置 `AIWRITER_TLS_CERT` 和 `AIWRITER_TLS_KEY`，分别指向宿主机上的证书链与私钥文件。部署时同时加载 TLS 覆盖文件。
 
-## 5. 爱发电 (Afdian) 创作者自动充值 Webhook 对接
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.tls.yml up -d --build
+```
 
-当您的爱发电创作者认证通过（获得开发者权限）后，只需简单两步即可全自动打通：
+检查 `/healthz`、`/actuator/health`、`/admin/ops` 和 `/assets/` 下的入口资源。`admin-console/dist` 挂载为站点根目录。`docker-compose.server.yml` 仅在本机 18081 上发布后端，适合已有反向代理的服务器。
 
-1. **设置爱发电赞助方案的必填信息**：
-   - 在赞助方案的【高级选项】中，勾选【需要赞助者提供的信息】，新增表单项：`AiWriter 注册邮箱`（设置为必填）。
-   - 用户付款时填写他们的 AiWriter 账号邮箱，该信息会自动随订单通过 `remark` 字段同步给后端。
+## 4. 升级存量数据库
 
-2. **在爱发电开发者平台配置 Webhook**：
-   - 访问 [爱发电开发者后台](https://afdian.com/dashboard/dev)；
-   - 复制开发者 `token`，填入服务器 `.env.prod` 的 `AIWRITER_AFDIAN_TOKEN=<your-token>`；
-   - 在爱发电 Webhook URL 处填写：
-     `https://api.yourdomain.com/api/v1/billing/webhooks/afdian`
-   - 点击测试推送，后端将自动解析订单，匹配到对应邮箱账号，瞬间完成 30 天 SVIP 充值与时长自动顺延。
+更新前暂停写入，保存数据库全量备份，在副本上执行迁移并核对订单及书稿。对尚未执行 V27 的历史库，`beforeMigrate.sql` 会在 V27 删除旧表前归档订单、支付事件、会员和相关账本。默认数据库使用 `aiwriter_pre_v27` schema，其他 schema 使用自身名称追加 `_pre_v27`。迁移账号需要创建 schema 的权限。归档仅供核对，历史账单不会自动重新结算。已经执行 V27 且旧表已删除的数据库需要从迁移前备份找回历史订单。
 
----
+V41 重建可选订单接口依赖的表和价格字段。V42 将旧同步日志中的文件写入项目文件树，保留较新的文件编辑。建议核对嵌套章节、删除记录、导出文本和同步游标。
 
-## 6. 原生微信支付 / 支付宝 Webhook 回调对接（企业/个体户商户可选）
+## 5. 可选支付
 
-1. 登录微信商户平台或支付宝商家平台，将异步支付通知回调地址配置为：
-   - 微信支付回调：`https://api.yourdomain.com/api/v1/billing/webhooks/wechat`
-   - 支付宝回调：`https://api.yourdomain.com/api/v1/billing/webhooks/alipay`
-2. 配置签名头：
-   - 请求头携带 `X-Provider-Signature: sha256=<HMAC-SHA256>`，密钥对应 `.env.prod` 中的 `AIWRITER_BILLING_WEBHOOK_SECRET`。
-3. Webhook 接口内置防重放与幂等落库机制，重复推送会被自动静默接收，保障账单与会员权益发放准确无误。
+默认 `AIWRITER_BILLING_ENABLED=false`，支付和订阅菜单关闭，订单及回调服务返回 `BILLING_DISABLED`。本地免费写作版独立关闭平台支付。
 
----
+开启前先为可售套餐设置经确认的 `price_minor` 和 `currency`。价格为零时服务拒绝建单。配置 `AIWRITER_BILLING_CHECKOUT_URL` 为已接入商户的 HTTPS 收银台，并提供 `AIWRITER_BILLING_WEBHOOK_SECRET`。收银台收到 `order_id` 和 `provider` 参数后需从可信订单记录取价并完成真实支付。后端接收商户网关转换后的事件，`/api/v1/billing/webhooks/{provider}` 使用 `X-Provider-Signature` 对原始请求体做 HMAC-SHA256 校验。事件字段包括 `eventId`、`orderId` 和 `status`。爱发电另需 `AIWRITER_AFDIAN_TOKEN`，通过 `X-Afdian-Token` 校验。请在隔离环境验证支付回调、重试和账单后再开启正式渠道。
 
 ## 6. 日常运维与数据备份
 

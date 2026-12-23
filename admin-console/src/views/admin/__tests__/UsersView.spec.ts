@@ -11,6 +11,7 @@ const {
   showError,
   showSuccess,
   getAllGroups,
+  getAllGroupsIncludingInactive,
   getBatchUsersUsage,
   listEnabledDefinitions,
   getBatchUserAttributes,
@@ -22,6 +23,7 @@ const {
   showError: vi.fn(),
   showSuccess: vi.fn(),
   getAllGroups: vi.fn(),
+  getAllGroupsIncludingInactive: vi.fn(),
   getBatchUsersUsage: vi.fn(),
   listEnabledDefinitions: vi.fn(),
   getBatchUserAttributes: vi.fn(),
@@ -37,7 +39,8 @@ vi.mock('@/api/admin', () => ({
       getPlatformQuotas
     },
     groups: {
-      getAll: getAllGroups
+      getAll: getAllGroups,
+      getAllIncludingInactive: getAllGroupsIncludingInactive
     },
     dashboard: {
       getBatchUsersUsage
@@ -179,15 +182,6 @@ const mountBulkDeleteView = () => mount(UsersView, {
   }
 })
 
-const getToggleStatusButton = (wrapper: ReturnType<typeof mountBulkDeleteView>, id: number) => {
-  const button = wrapper
-    .get(`[data-test="actions-${id}"]`)
-    .findAll('button')
-    .find((candidate) => /admin\.users\.(disable|enable)$/.test(candidate.text()))
-  if (!button) throw new Error(`toggle status button not found for user ${id}`)
-  return button
-}
-
 describe('admin UsersView', () => {
   beforeEach(() => {
     vi.useRealTimers()
@@ -199,6 +193,7 @@ describe('admin UsersView', () => {
     showError.mockReset()
     showSuccess.mockReset()
     getAllGroups.mockReset()
+    getAllGroupsIncludingInactive.mockReset()
     getBatchUsersUsage.mockReset()
     listEnabledDefinitions.mockReset()
     getBatchUserAttributes.mockReset()
@@ -212,6 +207,7 @@ describe('admin UsersView', () => {
       pages: 1
     })
     getAllGroups.mockResolvedValue([])
+    getAllGroupsIncludingInactive.mockResolvedValue([])
     getBatchUsersUsage.mockResolvedValue({ stats: {} })
     listEnabledDefinitions.mockResolvedValue([])
     getBatchUserAttributes.mockResolvedValue({ values: {} })
@@ -234,7 +230,7 @@ describe('admin UsersView', () => {
     wrapper.unmount()
   })
 
-  it('shows the fixed free membership without an adjustment control', async () => {
+  it('keeps membership adjustment available when legacy group features are unavailable', async () => {
     localStorage.setItem('user-column-settings-version', '4')
     localStorage.setItem('user-hidden-columns', JSON.stringify([]))
     listUsers.mockResolvedValue({
@@ -251,8 +247,46 @@ describe('admin UsersView', () => {
     const membership = wrapper.get('[data-test="groups-42"]')
     expect(membership.text()).toContain('免费会员')
     expect(membership.text()).toContain('自定义服务')
-    expect(membership.text()).not.toContain('调整')
+    expect(membership.get('select[title="调整会员"]').element.value).toBe('free')
+    expect(membership.findAll('option').map(option => option.element.value)).toEqual(['free', 'svip'])
     expect(wrapper.find('[data-test="subscription-dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('ignores saved legacy filters and does not request unsupported groups or attributes', async () => {
+    localStorage.setItem('user-visible-filters', JSON.stringify(['role', 'status', 'group', 'apiKeyGroup', 'attr_7']))
+    localStorage.setItem('user-filter-values', JSON.stringify({
+      role: 'user',
+      status: 'active',
+      group: 'legacy-group',
+      apiKeyGroup: 9,
+      attributes: { 7: 'legacy-value' }
+    }))
+
+    const wrapper = mountBulkDeleteView()
+    await flushPromises()
+
+    expect(listUsers).toHaveBeenCalledWith(1, 20, expect.objectContaining({
+      role: 'user',
+      status: 'active',
+      group_name: undefined,
+      api_key_group_id: undefined,
+      attributes: undefined
+    }), expect.any(Object))
+    expect(wrapper.get('[data-test="row-order"]').text()).toBe('scoped@example.com')
+    expect(getAllGroups).not.toHaveBeenCalled()
+    expect(getAllGroupsIncludingInactive).not.toHaveBeenCalled()
+    expect(listEnabledDefinitions).not.toHaveBeenCalled()
+    expect(getBatchUserAttributes).not.toHaveBeenCalled()
+    expect(wrapper.find('button[title="admin.users.attributes.configButton"]').exists()).toBe(false)
+    expect(wrapper.find('user-attributes-config-modal-stub').exists()).toBe(false)
+    expect(wrapper.find('user-allowed-groups-modal-stub').exists()).toBe(false)
+
+    await wrapper.get('button[title="admin.users.filterSettings"]').trigger('click')
+    expect(wrapper.text()).toContain('admin.users.columns.role')
+    expect(wrapper.text()).toContain('admin.users.columns.status')
+    expect(wrapper.text()).not.toContain('admin.users.authorizedGroupFilter')
+    expect(wrapper.text()).not.toContain('admin.users.apiKeyGroupFilter')
     wrapper.unmount()
   })
 
@@ -333,67 +367,19 @@ describe('admin UsersView', () => {
     wrapper.unmount()
   })
 
-  it('updates only the toggled row in place without reloading the list', async () => {
+  it.each(['active', 'disabled'] as const)('hides unsupported edit and status actions for a %s user', async (status) => {
     listUsers.mockResolvedValue({
-      items: [createAdminUser({ id: 42, current_concurrency: 3 }), createAdminUser({ id: 43 })],
-      total: 2, page: 1, page_size: 20, pages: 1
-    })
-    toggleStatus.mockResolvedValue(
-      createAdminUser({ id: 42, status: 'disabled', current_concurrency: undefined })
-    )
-    const wrapper = mountBulkDeleteView()
-    await flushPromises()
-    expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:active:3,43:active:0')
-
-    await getToggleStatusButton(wrapper, 42).trigger('click')
-    await flushPromises()
-
-    expect(toggleStatus.mock.calls).toEqual([[42, 'disabled']])
-    expect(listUsers).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:3,43:active:0')
-    expect(getToggleStatusButton(wrapper, 42).text()).toBe('admin.users.enable')
-    expect(showSuccess).toHaveBeenCalledWith('admin.users.userDisabled')
-    wrapper.unmount()
-  })
-
-  it('keeps the row untouched when toggling status fails', async () => {
-    toggleStatus.mockRejectedValue(new Error('boom'))
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const wrapper = mountBulkDeleteView()
-    await flushPromises()
-
-    await getToggleStatusButton(wrapper, 42).trigger('click')
-    await flushPromises()
-
-    expect(listUsers).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:active:0')
-    expect(showError).toHaveBeenCalledWith('admin.users.failedToToggle')
-    expect(showSuccess).not.toHaveBeenCalled()
-    errorSpy.mockRestore()
-    wrapper.unmount()
-  })
-
-  it('reloads the list when a list request is in flight as the toggle resolves', async () => {
-    let finishToggle!: (user: AdminUser) => void
-    toggleStatus.mockImplementation(() => new Promise<AdminUser>(resolve => { finishToggle = resolve }))
-    const wrapper = mountBulkDeleteView()
-    await flushPromises()
-
-    await getToggleStatusButton(wrapper, 42).trigger('click')
-    listUsers.mockImplementationOnce(() => new Promise(() => {}))
-    await wrapper.get('[data-test="sort-last-used"]').trigger('click')
-    await flushPromises()
-    expect(listUsers).toHaveBeenCalledTimes(2)
-
-    listUsers.mockResolvedValue({
-      items: [createAdminUser({ status: 'disabled' })],
+      items: [createAdminUser({ status })],
       total: 1, page: 1, page_size: 20, pages: 1
     })
-    finishToggle(createAdminUser({ status: 'disabled' }))
+    const wrapper = mountBulkDeleteView()
     await flushPromises()
 
-    expect(listUsers).toHaveBeenCalledTimes(3)
-    expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:0')
+    const actions = wrapper.get('[data-test="actions-42"]')
+    expect(actions.findAll('button').map(button => button.text())).toEqual(['common.more'])
+    expect(wrapper.find('user-edit-modal-stub').exists()).toBe(false)
+    expect(wrapper.findAll('button').some(button => button.text() === 'admin.users.createUser')).toBe(true)
+    expect(toggleStatus).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -544,13 +530,12 @@ describe('admin UsersView', () => {
     )
   })
 
-  it('keeps selected user IDs across pages and clears them after a successful bulk update', async () => {
-    let refreshed = false
+  it('keeps selected user IDs across pages while unsupported bulk editing stays hidden', async () => {
     listUsers.mockImplementation(async (page: number) => {
       const user = page === 2
         ? createAdminUser({
             id: 43,
-            email: refreshed ? 'refreshed-page-two@example.com' : 'page-two@example.com'
+            email: 'page-two@example.com'
           })
         : createAdminUser({ id: 42, email: 'page-one@example.com' })
       return {
@@ -597,7 +582,7 @@ describe('admin UsersView', () => {
     expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(false)
     await wrapper.get('[data-test="select-42"]').trigger('click')
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('42')
-    expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(false)
 
     await wrapper.get('[data-test="next-page"]').trigger('click')
     await flushPromises()
@@ -606,17 +591,9 @@ describe('admin UsersView', () => {
     await wrapper.get('[data-test="select-43"]').trigger('click')
     expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('42,43')
 
-    await wrapper.get('[data-test="bulk-edit-limits"]').trigger('click')
-    expect(wrapper.get('[data-test="bulk-modal-ids"]').text()).toBe('42,43')
-
-    const callsBeforeSuccess = listUsers.mock.calls.length
-    refreshed = true
-    await wrapper.get('[data-test="bulk-success"]').trigger('click')
-    await flushPromises()
-
-    expect(listUsers.mock.calls.length).toBeGreaterThan(callsBeforeSuccess)
-    expect(wrapper.get('[data-test="row-order"]').text()).toBe('refreshed-page-two@example.com')
     expect(wrapper.find('[data-test="bulk-edit-limits"]').exists()).toBe(false)
-    expect(wrapper.get('[data-test="selected-keys"]').text()).toBe('')
+    expect(wrapper.find('[data-test="bulk-modal"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulk-delete-users"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 })

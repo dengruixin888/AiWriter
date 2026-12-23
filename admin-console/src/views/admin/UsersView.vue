@@ -1,6 +1,9 @@
 <template>
   <AppLayout>
     <TablePageLayout>
+      <template #actions>
+        <ConsolePageHeading title="用户管理" eyebrow="MEMBERS / DIRECTORY" description="查看作者账户、管理成员资料与访问权限。" :count="pagination.total" />
+      </template>
       <!-- Single Row: Search, Filters, and Actions -->
       <template #filters>
         <div class="flex flex-wrap items-center gap-3">
@@ -49,7 +52,7 @@
             </div>
 
             <!-- Group Filter (visible when enabled) -->
-            <div v-if="visibleFilters.has('group')" class="w-full sm:w-44">
+            <div v-if="userManagementFeatures.groups && visibleFilters.has('group')" class="w-full sm:w-44">
               <Select
                 v-model="filters.group"
                 :options="groupFilterOptions"
@@ -62,7 +65,7 @@
             </div>
 
             <!-- API Key Group Filter (visible when enabled) -->
-            <div v-if="visibleFilters.has('apiKeyGroup')" class="w-full sm:w-44">
+            <div v-if="userManagementFeatures.groups && visibleFilters.has('apiKeyGroup')" class="w-full sm:w-44">
               <Select
                 v-model="filters.apiKeyGroup"
                 :options="apiKeyGroupFilterOptions"
@@ -233,6 +236,7 @@
               </div>
               <!-- Attributes Config Button -->
               <button
+                v-if="userManagementFeatures.customAttributes"
                 @click="showAttributesModal = true"
                 class="btn btn-secondary px-2 md:px-3"
                 :title="t('admin.users.attributes.configButton')"
@@ -243,7 +247,7 @@
             </div>
 
             <button
-              v-if="selectedCount > 0"
+              v-if="userManagementFeatures.bulkEdit && selectedCount > 0"
               class="btn btn-secondary flex-1 md:flex-initial"
               data-test="bulk-edit-limits"
               @click="showBulkEditModal = true"
@@ -357,7 +361,7 @@
                 </select>
                 <span v-if="row.custom_service_enabled" class="badge badge-success text-[10px]">自定义服务</span>
               </div>
-              <div v-if="allGroups.length > 0" class="flex flex-col gap-1">
+              <div v-if="userManagementFeatures.groups && allGroups.length > 0" class="flex flex-col gap-1">
               <!-- 专属分组行 -->
               <span
                 v-if="getUserGroups(row).exclusive.length > 0"
@@ -628,6 +632,7 @@
             <div class="flex items-center gap-1">
               <!-- Edit Button -->
               <button
+                v-if="userManagementFeatures.editUser"
                 @click="handleEdit(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
@@ -637,7 +642,7 @@
 
               <!-- Toggle Status Button (not for admin) -->
               <button
-                v-if="row.role !== 'admin'"
+                v-if="userManagementFeatures.toggleStatus && row.role !== 'admin'"
                 @click="handleToggleStatus(row)"
                 :class="[
                   'flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors',
@@ -708,6 +713,7 @@
 
               <!-- Allowed Groups -->
               <button
+                v-if="userManagementFeatures.groups"
                 @click="handleAllowedGroups(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
@@ -783,8 +789,9 @@
       @cancel="bulkDeleteIds = []"
     />
     <UserCreateModal :show="showCreateModal" @close="showCreateModal = false" @success="loadUsers" />
-    <UserEditModal :show="showEditModal" :user="editingUser" @close="closeEditModal" @success="loadUsers" />
+    <UserEditModal v-if="userManagementFeatures.editUser" :show="showEditModal" :user="editingUser" @close="closeEditModal" @success="loadUsers" />
     <BulkEditUserModal
+      v-if="userManagementFeatures.bulkEdit"
       :show="showBulkEditModal"
       :selected-ids="selectedIds"
       @close="showBulkEditModal = false"
@@ -797,11 +804,11 @@
       @success="loadUsers"
     />
     <UserApiKeysModal :show="showApiKeysModal" :user="viewingUser" @close="closeApiKeysModal" />
-    <UserAllowedGroupsModal :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
+    <UserAllowedGroupsModal v-if="userManagementFeatures.groups" :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
     <UserBalanceModal :show="showBalanceModal" :user="balanceUser" :operation="balanceOperation" @close="closeBalanceModal" @success="loadUsers" />
     <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
-    <GroupReplaceModal :show="showGroupReplaceModal" :user="groupReplaceUser" :old-group="groupReplaceOldGroup" :all-groups="allGroups" @close="closeGroupReplaceModal" @success="loadUsers" />
-    <UserAttributesConfigModal :show="showAttributesModal" @close="handleAttributesModalClose" />
+    <GroupReplaceModal v-if="userManagementFeatures.groups" :show="showGroupReplaceModal" :user="groupReplaceUser" :old-group="groupReplaceOldGroup" :all-groups="allGroups" @close="closeGroupReplaceModal" @success="loadUsers" />
+    <UserAttributesConfigModal v-if="userManagementFeatures.customAttributes" :show="showAttributesModal" @close="handleAttributesModalClose" />
   </AppLayout>
 </template>
 
@@ -822,6 +829,7 @@ import type { PlatformQuotaItem } from '@/api/admin/users'
 import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import ConsolePageHeading from '@/components/layout/ConsolePageHeading.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -847,6 +855,14 @@ import GroupReplaceModal from '@/components/admin/user/GroupReplaceModal.vue'
 import { aiwriterAdminAPI } from '@/api/admin/aiwriter'
 
 const appStore = useAppStore()
+// Keep controls aligned with the user endpoints implemented by the AiWriter backend.
+const userManagementFeatures = {
+  groups: false,
+  customAttributes: false,
+  editUser: false,
+  toggleStatus: false,
+  bulkEdit: false
+}
 const changingMembershipUser = ref<string | null>(null)
 
 const changeMembership = async (user: AdminUser, event: Event) => {
@@ -1102,7 +1118,7 @@ const sortState = reactive(loadInitialSortState())
 // Groups data for the groups column and the existing "authorised group" filter (active only)
 const allGroups = ref<AdminGroup[]>([])
 const loadAllGroups = async () => {
-  if (allGroups.value.length > 0) return
+  if (!userManagementFeatures.groups || allGroups.value.length > 0) return
   try {
     allGroups.value = await adminAPI.groups.getAll()
   } catch (e) {
@@ -1114,7 +1130,7 @@ const loadAllGroups = async () => {
 // filter users whose keys are still bound to a now-disabled group.
 const allGroupsForApiKeyFilter = ref<AdminGroup[]>([])
 const loadAllGroupsForApiKeyFilter = async () => {
-  if (allGroupsForApiKeyFilter.value.length > 0) return
+  if (!userManagementFeatures.groups || allGroupsForApiKeyFilter.value.length > 0) return
   try {
     allGroupsForApiKeyFilter.value = await adminAPI.groups.getAllIncludingInactive()
   } catch (e) {
@@ -1198,7 +1214,7 @@ const builtInFilters = computed(() => [
   { key: 'status', name: t('admin.users.columns.status'), type: 'select' as const },
   { key: 'group', name: t('admin.users.authorizedGroupFilter'), type: 'select' as const },
   { key: 'apiKeyGroup', name: t('admin.users.apiKeyGroupFilter'), type: 'select' as const }
-])
+].filter(filter => userManagementFeatures.groups || !['group', 'apiKeyGroup'].includes(filter.key)))
 
 // Load saved filters from localStorage
 const loadSavedFilters = () => {
@@ -1207,7 +1223,10 @@ const loadSavedFilters = () => {
     const savedVisible = localStorage.getItem(VISIBLE_FILTERS_KEY)
     if (savedVisible) {
       const parsed = JSON.parse(savedVisible) as string[]
-      parsed.forEach(key => visibleFilters.add(key))
+      parsed
+        .filter(key => builtInFilters.value.some(filter => filter.key === key) ||
+          (userManagementFeatures.customAttributes && key.startsWith('attr_')))
+        .forEach(key => visibleFilters.add(key))
     }
     // Load filter values
     const savedValues = localStorage.getItem(FILTER_VALUES_KEY)
@@ -1215,9 +1234,9 @@ const loadSavedFilters = () => {
       const parsed = JSON.parse(savedValues)
       if (parsed.role) filters.role = parsed.role
       if (parsed.status) filters.status = parsed.status
-      if (parsed.group) filters.group = parsed.group
-      if (typeof parsed.apiKeyGroup === 'number') filters.apiKeyGroup = parsed.apiKeyGroup
-      if (parsed.attributes) {
+      if (userManagementFeatures.groups && parsed.group) filters.group = parsed.group
+      if (userManagementFeatures.groups && typeof parsed.apiKeyGroup === 'number') filters.apiKeyGroup = parsed.apiKeyGroup
+      if (userManagementFeatures.customAttributes && parsed.attributes) {
         Object.assign(activeAttributeFilters, parsed.attributes)
       }
     }
@@ -1604,6 +1623,7 @@ const getDaysRemaining = (expiresAt: string): number => {
 }
 
 const loadAttributeDefinitions = async () => {
+  if (!userManagementFeatures.customAttributes) return
   try {
     attributeDefinitions.value = await adminAPI.userAttributes.listEnabledDefinitions()
   } catch (e) {

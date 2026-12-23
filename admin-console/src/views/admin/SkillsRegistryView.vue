@@ -1,12 +1,14 @@
 <template>
   <AppLayout>
-    <section class="space-y-5">
-      <header class="flex flex-wrap items-start justify-between gap-4">
+    <div class="registry-console">
+    <section class="registry-page space-y-5">
+      <header class="registry-heading flex flex-wrap items-start justify-between gap-4">
         <div>
+          <p class="registry-eyebrow">RESOURCE LIBRARY / 创作资源</p>
           <h1 class="text-2xl font-bold text-gray-900 dark:text-white">技能广场</h1>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">管理可复用写作技能、版本和作品启用范围</p>
+          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">管理共享写作技能的版本、发布、归档与恢复</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="registry-actions">
           <button class="btn btn-secondary" :disabled="loading" @click="loadList">刷新</button>
           <input ref="importFileInput" class="hidden" type="file" accept=".zip,application/zip" @change="handleImportFile" />
           <button class="btn btn-secondary" :disabled="importLoading" @click="openImport">导入 Skill 包</button>
@@ -14,11 +16,17 @@
         </div>
       </header>
 
+      <div class="registry-stats" aria-label="资源概况">
+        <div><span>资源总数</span><strong>{{ loading ? '—' : total.toLocaleString() }}</strong><small>符合当前筛选条件</small></div>
+        <div><span>本页已发布</span><strong>{{ loading ? '—' : items.filter(item => item.enabled && !item.archivedAt).length }}</strong><small>可用于创作的资源</small></div>
+        <div><span>本页待发布</span><strong>{{ loading ? '—' : items.filter(item => !item.enabled && !item.archivedAt).length }}</strong><small>草稿与已停用的资源</small></div>
+      </div>
+
       <div v-if="successMessage" role="status" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
         {{ successMessage }}
       </div>
 
-      <form class="flex flex-wrap items-center gap-3" @submit.prevent="applyFilters">
+      <form class="registry-filters flex flex-wrap items-center gap-3" @submit.prevent="applyFilters">
         <label class="sr-only" for="skills-search">搜索 Skills</label>
         <input
           id="skills-search"
@@ -44,7 +52,8 @@
         <button class="btn btn-secondary btn-sm" @click="loadList">重试</button>
       </div>
 
-      <div class="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
+      <div class="registry-table overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
+        <div class="registry-table-header"><h2>技能目录</h2><span>版本管理 · 发布与归档</span></div>
         <div class="overflow-x-auto">
           <table class="min-w-[900px] w-full text-left text-sm">
             <thead class="bg-gray-50 text-xs font-semibold text-gray-500 dark:bg-dark-800 dark:text-dark-400">
@@ -54,17 +63,17 @@
                 <th class="px-4 py-3">状态</th>
                 <th class="px-4 py-3"><button class="hover:text-gray-900 dark:hover:text-white" @click="changeSort('version')">版本{{ sortMark('version') }}</button></th>
                 <th class="px-4 py-3">结构</th>
-                <th class="px-4 py-3">作品覆盖</th>
                 <th class="px-4 py-3"><button class="hover:text-gray-900 dark:hover:text-white" @click="changeSort('updatedAt')">最近更新{{ sortMark('updatedAt') }}</button></th>
                 <th class="px-4 py-3 text-right">操作</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-dark-800">
               <tr v-if="loading">
-                <td colspan="8" class="px-4 py-12 text-center text-gray-500 dark:text-dark-400" aria-live="polite">正在加载 Skills…</td>
+                <td colspan="7" class="px-4 py-12 text-center text-gray-500 dark:text-dark-400" aria-live="polite">正在加载 Skills…</td>
               </tr>
               <tr v-else-if="!listError && items.length === 0">
-                <td colspan="8" class="px-4 py-14 text-center">
+                <td colspan="7" class="registry-empty px-4 py-14 text-center">
+                  <span class="registry-empty-symbol" aria-hidden="true">S</span>
                   <p class="font-medium text-gray-800 dark:text-gray-100">{{ keyword || status !== 'all' ? '没有匹配的 Skill' : '注册表为空' }}</p>
                   <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ keyword || status !== 'all' ? '调整搜索或状态条件后重试。' : '创建第一个 Skill 以开始维护技能目录。' }}</p>
                   <button v-if="!keyword && status === 'all'" class="btn btn-primary mt-4" @click="openCreate">新建 Skill</button>
@@ -90,7 +99,6 @@
                   </template>
                   <span v-else class="text-xs text-gray-500 dark:text-dark-400">独立 Skill</span>
                 </td>
-                <td class="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-dark-200">{{ item.projectCount }} 项覆盖</td>
                 <td class="whitespace-nowrap px-4 py-3 text-gray-500 dark:text-dark-400">{{ formatDate(item.updatedAt) }}</td>
                 <td class="whitespace-nowrap px-4 py-3 text-right">
                   <button class="btn btn-secondary btn-sm" @click="openDetail(item.id)">管理</button>
@@ -206,35 +214,6 @@
             <p v-else class="text-sm text-gray-500">暂无版本记录</p>
           </section>
 
-          <section>
-            <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
-              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">作品启用</h3>
-              <button class="btn btn-secondary btn-sm" :disabled="projectsLoading" @click="loadProjects(detail.id)">刷新作品</button>
-            </div>
-            <p class="mb-3 text-xs text-gray-500 dark:text-dark-400">默认继承全局发布状态；单独关闭会为该作品保存覆盖设置。全局草稿或归档状态下，作品暂不可用。</p>
-            <p v-if="projectError" role="alert" class="mb-3 text-sm text-red-700 dark:text-red-300">{{ projectError }}</p>
-            <div v-if="projectsLoading" class="py-6 text-center text-sm text-gray-500">正在加载作品…</div>
-            <div v-else-if="projects.length === 0" class="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-dark-700">暂无可管理的作品</div>
-            <div v-else class="divide-y divide-gray-100 border-y border-gray-100 dark:divide-dark-800 dark:border-dark-800">
-              <label v-for="project in projects" :key="project.id" class="flex cursor-pointer items-center justify-between gap-4 py-3">
-                <span class="min-w-0">
-                  <span class="block truncate text-sm font-medium text-gray-800 dark:text-dark-100">{{ project.title }}</span>
-                  <span class="mt-0.5 block text-xs text-gray-500 dark:text-dark-400">{{ project.overridden ? '作品单独设置' : '继承全局状态' }}</span>
-                </span>
-                <select
-                  class="input h-9 w-32 py-1.5 text-xs"
-                  :value="project.overridden ? (project.enabled ? 'enabled' : 'disabled') : 'inherit'"
-                  :disabled="projectBusyId === project.id || Boolean(detail.archivedAt)"
-                  :aria-label="`作品 ${project.title} 中的 ${detail.title} 启用方式`"
-                  @change="changeProjectMode(project, $event)"
-                >
-                  <option value="inherit">继承全局</option>
-                  <option value="enabled">单独启用</option>
-                  <option value="disabled">单独停用</option>
-                </select>
-              </label>
-            </div>
-          </section>
         </div>
       </aside>
     </div>
@@ -366,6 +345,7 @@
         </div>
       </section>
     </div>
+      </div>
   </AppLayout>
 </template>
 
@@ -379,7 +359,6 @@ import {
   type SkillDetail,
   type SkillImportPreview,
   type SkillListItem,
-  type SkillProject,
   type SkillStatus,
   type SkillUpdateRequest,
   type SkillWriteRequest,
@@ -401,10 +380,6 @@ const selectedId = ref('')
 const detail = ref<SkillDetail | null>(null)
 const detailLoading = ref(false)
 const detailError = ref('')
-const projects = ref<SkillProject[]>([])
-const projectsLoading = ref(false)
-const projectError = ref('')
-const projectBusyId = ref('')
 const actionBusy = ref(false)
 const actionError = ref('')
 const successMessage = ref('')
@@ -471,18 +446,6 @@ async function loadList() {
   }
 }
 
-async function loadProjects(skillId: string) {
-  projectsLoading.value = true
-  projectError.value = ''
-  try {
-    projects.value = await skillsAdminApi.skillProjects(skillId)
-  } catch (error) {
-    projectError.value = errorMessage(error, '作品启用状态加载失败。')
-  } finally {
-    projectsLoading.value = false
-  }
-}
-
 async function loadDetail(id: string) {
   if (!id) return
   const request = ++detailRequest
@@ -493,7 +456,6 @@ async function loadDetail(id: string) {
     const result = await skillsAdminApi.detail(id)
     if (request !== detailRequest) return
     detail.value = result
-    await loadProjects(id)
   } catch (error) {
     if (request === detailRequest) detailError.value = errorMessage(error, 'Skill 详情加载失败，请重试。')
   } finally {
@@ -519,7 +481,6 @@ watch(
     if (id !== selectedId.value) {
       selectedId.value = id
       detail.value = null
-      projects.value = []
       if (id) void loadDetail(id)
       else { detailRequest++; detailLoading.value = false; detailError.value = '' }
     } else if (id && !detail.value && !detailLoading.value) {
@@ -578,7 +539,6 @@ function openDetail(id: string) {
 function closeDetail() {
   selectedId.value = ''
   detail.value = null
-  projects.value = []
   detailRequest++
   updateRouteQuery()
 }
@@ -671,7 +631,6 @@ async function confirmImport() {
     updateRouteQuery()
     lastListKey = ''
     await loadList()
-    await loadProjects(saved.id)
     showSuccess('Skill 包已导入为草稿。')
   } catch (error) {
     importError.value = errorMessage(error, 'Skill 包保存失败，请重试。')
@@ -698,7 +657,7 @@ async function downloadAsset(path: string) {
     anchor.click()
     URL.revokeObjectURL(url)
   } catch (error) {
-    projectError.value = errorMessage(error, '资源下载失败。')
+    detailError.value = errorMessage(error, '资源下载失败。')
   } finally {
     assetBusyPath.value = ''
   }
@@ -749,7 +708,6 @@ async function saveSkill() {
     lastListKey = [keyword.value.trim(), status.value, page.value, pageSize.value, sortBy.value, sortDir.value].join('|')
     updateRouteQuery()
     await loadList()
-    await loadProjects(saved.id)
   } catch (error) {
     formError.value = errorMessage(error, '保存失败，请检查输入后重试。')
   } finally {
@@ -794,7 +752,6 @@ async function runDetailMutation(operation: () => Promise<SkillDetail>, message:
   actionError.value = ''
   try {
     detail.value = await operation()
-    await loadProjects(detail.value.id)
     lastListKey = ''
     await loadList()
     showSuccess(message)
@@ -805,41 +762,16 @@ async function runDetailMutation(operation: () => Promise<SkillDetail>, message:
   }
 }
 
-async function changeProjectMode(project: SkillProject, event: Event) {
-  if (!detail.value) return
-  const mode = (event.target as HTMLSelectElement).value
-  projectBusyId.value = project.id
-  projectError.value = ''
-  try {
-    if (mode === 'inherit') {
-      await skillsAdminApi.clearProjectEnabled(detail.value.id, project.id)
-      project.enabled = detail.value.enabled
-      project.overridden = false
-    } else {
-      const updated = await skillsAdminApi.setProjectEnabled(detail.value.id, project.id, mode === 'enabled')
-      const index = projects.value.findIndex((candidate) => candidate.id === project.id)
-      if (index >= 0) projects.value[index] = updated
-    }
-    detail.value.projectCount = projects.value.filter((candidate) => candidate.overridden).length
-    await loadList()
-    showSuccess(`${project.title} 的 Skill 启用方式已保存。`)
-  } catch (error) {
-    projectError.value = errorMessage(error, '作品启用状态保存失败。')
-  } finally {
-    projectBusyId.value = ''
-  }
-}
-
 function statusLabel(item: Pick<SkillListItem, 'enabled' | 'archivedAt'>) {
   if (item.archivedAt) return '已归档'
   return item.enabled ? '已发布' : '草稿 / 已停用'
 }
 
 function statusClass(item: Pick<SkillListItem, 'enabled' | 'archivedAt'>) {
-  if (item.archivedAt) return 'inline-flex rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-600 dark:bg-dark-800 dark:text-dark-300'
+  if (item.archivedAt) return 'registry-status archived'
   return item.enabled
-    ? 'inline-flex rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-    : 'inline-flex rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+    ? 'registry-status published'
+    : 'registry-status draft'
 }
 
 function formatDate(value: string | null | undefined) {
@@ -863,3 +795,12 @@ function showSuccess(message: string) {
   feedbackTimer = window.setTimeout(() => { successMessage.value = '' }, 4000)
 }
 </script>
+<style scoped>
+.registry-console{color:var(--console-ink,#23272f);font-size:13px;min-width:0}.registry-page{max-width:1560px;margin:auto}.registry-heading{padding-bottom:4px;align-items:center}.registry-heading h1{font-size:29px;letter-spacing:-.8px;font-weight:600;color:var(--console-ink,#23272f)}.registry-heading p{font-size:12px;line-height:1.8;color:var(--console-muted,#77776f)}.registry-eyebrow{font-size:10px!important;letter-spacing:2px;color:var(--console-accent,#b75b35)!important;margin-bottom:10px}.registry-actions{display:flex;flex-wrap:wrap;gap:8px}.registry-actions .btn-primary::before{content:'+';font-size:19px;font-weight:300;line-height:1}
+.registry-stats{display:grid;grid-template-columns:1.3fr 1fr 1fr;border-top:1px solid var(--console-line,#e4e0d8);border-bottom:1px solid var(--console-line,#e4e0d8);padding:20px 0;gap:0}.registry-stats>div{border-left:1px solid var(--console-line,#e4e0d8);padding:0 24px}.registry-stats>div:first-child{border-left:0;padding-left:0}.registry-stats span{font-size:11px;color:var(--console-muted,#77776f)}.registry-stats strong{display:block;font-family:Georgia,serif;font-weight:400;font-size:33px;line-height:1.6}.registry-stats small{font-size:10px;color:var(--console-muted,#77776f)}.registry-stats>div:first-child strong{color:var(--console-accent,#b75b35)}
+.registry-filters{padding:15px 17px;border:1px solid var(--console-line,#e4e0d8);border-radius:6px;background:var(--console-surface,#fffefa)}.registry-filters .input{font-size:11px;min-height:35px;height:35px;padding:8px 11px;min-width:0}.registry-console .input{background:var(--console-surface,#fffefa);border-color:var(--console-line,#e4e0d8);border-radius:4px;color:var(--console-ink,#23272f);box-shadow:none}.registry-console .input:focus{outline:none;border-color:var(--console-accent,#b75b35);box-shadow:0 0 0 3px #b75b3510}.registry-console .input::placeholder{color:var(--console-muted,#77776f)}.registry-console .btn{border-radius:4px;background-image:none;box-shadow:none;min-height:35px;font-size:11px;font-weight:500;padding:8px 13px;transform:none}.registry-console .btn-primary{background:var(--console-accent,#b75b35);border:1px solid var(--console-accent,#b75b35);color:#fffefa}.registry-console .btn-primary:hover:not(:disabled){filter:brightness(.9)}.registry-console .btn-secondary{background:var(--console-surface,#fffefa);color:var(--console-ink,#23272f);border-color:var(--console-line,#e4e0d8)}.registry-console .btn-secondary:hover:not(:disabled){border-color:var(--console-accent,#b75b35);color:var(--console-accent,#b75b35)}.registry-console .btn-danger{background:#ac4d4010;border:1px solid #ac4d4035;color:#ac4d40}.registry-console .btn-sm{font-size:10px;min-height:29px;padding:5px 10px}.registry-console button:focus-visible{outline:2px solid var(--console-accent,#b75b35);outline-offset:3px}
+.registry-table{border-color:var(--console-line,#e4e0d8);border-radius:6px;background:var(--console-surface,#fffefa)}.registry-table-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid var(--console-line,#e4e0d8)}.registry-table-header h2{font-size:13px;font-weight:600}.registry-table-header span{font-size:10px;color:var(--console-muted,#77776f)}.registry-console table{font-size:12px}.registry-console thead{background:var(--console-bg,#f5f3ee);color:var(--console-muted,#77776f)}.registry-console th{padding:12px 20px;font-size:10px;font-weight:500;letter-spacing:.3px;border-bottom:1px solid var(--console-line,#e4e0d8)}.registry-console td{padding:19px 20px;border-bottom:1px solid var(--console-line,#e4e0d8);color:var(--console-ink,#23272f)}.registry-console tbody tr:last-child td{border-bottom:0}.registry-console tbody tr:hover{background:var(--console-bg,#f5f3ee)}.registry-console tbody td:first-child>button{font-size:12px;font-weight:600;color:var(--console-ink,#23272f)}.registry-console tbody td:first-child>button:hover{color:var(--console-accent,#b75b35)}.registry-console tbody td:first-child>p{max-width:300px;font-size:10px;line-height:1.6;color:var(--console-muted,#77776f)}.registry-console .registry-empty{padding:55px 20px}.registry-empty-symbol{display:flex;align-items:center;justify-content:center;width:49px;height:49px;margin:0 auto 17px;border:1px solid var(--console-line,#e4e0d8);font-family:Georgia,serif;font-size:22px;color:var(--console-accent,#b75b35);background:var(--console-bg,#f5f3ee)}.registry-console .registry-empty p{font-size:12px}.registry-console .registry-empty p+p{font-size:11px;line-height:1.8;margin-top:8px}.registry-console .registry-table>footer{border-color:var(--console-line,#e4e0d8);padding:15px 20px;font-size:11px}.registry-console .registry-table>footer label,.registry-console .registry-table>footer label+div{font-size:10px}.registry-console .registry-table>footer .input{min-height:31px;height:31px;font-size:10px}
+.registry-status{display:inline-flex;gap:6px;align-items:center;border-radius:3px;padding:4px 8px;font-size:10px;font-weight:500;background:#a88b5920;color:#8c754f}.registry-status::before{content:'';width:4px;height:4px;border-radius:50%;background:currentColor}.registry-status.published{background:#6a856e18;color:#58735c}.registry-status.archived{background:#87857d13;color:var(--console-muted,#77776f)}
+.registry-console aside{background:var(--console-surface,#fffefa);border-color:var(--console-line,#e4e0d8);box-shadow:-12px 0 50px #23272f12}.registry-console aside>div:first-child{padding:24px;border-color:var(--console-line,#e4e0d8)}.registry-console aside h2{font-size:23px;font-family:Georgia,"Songti SC",serif;font-weight:500;color:var(--console-ink,#23272f)}.registry-console aside>div:first-child p:first-child{letter-spacing:2px;font-size:9px;color:var(--console-accent,#b75b35)}.registry-console aside>div:last-child{padding:24px}.registry-console :is(section[role=dialog]){background:var(--console-surface,#fffefa);border-color:var(--console-line,#e4e0d8);border-radius:7px;box-shadow:0 20px 90px #23272f26}.registry-console :is(section[role=dialog])>header{padding:22px 24px;border-color:var(--console-line,#e4e0d8)}.registry-console :is(section[role=dialog])>header h2{font-size:20px;letter-spacing:-.4px;font-weight:600;color:var(--console-ink,#23272f)}.registry-console :is(section[role=dialog])>form{padding:24px}.registry-console :is(section[role=dialog]) label>span:first-child{font-size:11px;color:var(--console-ink,#23272f)}.registry-console :is(section[role=dialog]) label>span:last-child:not(:first-child){font-size:10px}.registry-console :is(section[role=dialog]) label .input{font-size:12px}.registry-console pre{background:var(--console-bg,#f5f3ee);border-color:var(--console-line,#e4e0d8);border-radius:4px;color:var(--console-ink,#23272f)}.registry-console h3,.registry-console h4{color:var(--console-ink,#23272f)}.registry-console [role=alert]{border-radius:4px}.registry-console [role=status]{border-radius:4px;background:#6a856e12;border-color:#6a856e35;color:#58735c}
+@media(max-width:760px){.registry-heading{gap:20px}.registry-heading h1{font-size:25px}.registry-actions{width:100%}.registry-stats{padding:17px 0}.registry-stats>div{padding:0 12px}.registry-stats strong{font-size:27px}.registry-stats small{font-size:9px}.registry-stats span{font-size:10px}.registry-filters{padding:13px;gap:10px}.registry-filters input[type=search]{flex-basis:100%;max-width:none}.registry-filters select{flex:1;width:auto}.registry-table-header{padding:15px}.registry-table-header span{font-size:9px}.registry-console td,.registry-console th{padding:13px 15px}.registry-console aside>div:last-child{padding:18px}.registry-console :is(section[role=dialog])>header,.registry-console :is(section[role=dialog])>form{padding:18px}}
+</style>

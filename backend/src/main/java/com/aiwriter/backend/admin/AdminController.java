@@ -20,7 +20,10 @@ import java.util.UUID;
 @RequestMapping("/api/v1/admin")
 public class AdminController {
     private final JdbcTemplate jdbc; private final AuditService audit; private final PasswordEncoder passwords;
-    public AdminController(JdbcTemplate jdbc, AuditService audit, PasswordEncoder passwords) { this.jdbc = jdbc; this.audit = audit; this.passwords = passwords; }
+    private final AdminAuthorizationService authorization;
+    public AdminController(JdbcTemplate jdbc, AuditService audit, PasswordEncoder passwords, AdminAuthorizationService authorization) {
+        this.jdbc = jdbc; this.audit = audit; this.passwords = passwords; this.authorization = authorization;
+    }
 
     public record CreateUserRequest(
             @Email @NotBlank String email,
@@ -35,27 +38,27 @@ public class AdminController {
 
     @GetMapping("/overview")
     public Map<String, Object> overview(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
-        return Map.of("users", count("app_user"), "projects", count("novel_project"), "tasks", count("ai_task"), "backups", count("backup_manifest"));
+        authorization.requirePermission(userId, "overview.view", "team");
+        return Map.of("users", count("app_user"), "tasks", count("ai_task"));
     }
 
     @GetMapping("/users")
     public List<Map<String, Object>> users(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "users.view", "membership");
         return jdbc.queryForList(userListSql() + " order by u.created_at desc");
     }
 
     @PostMapping("/users")
     @Transactional
     public Map<String, Object> createUser(@RequestAttribute UUID userId, @Valid @RequestBody CreateUserRequest request) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "users.create", "membership");
 
         String email = request.email().trim().toLowerCase(java.util.Locale.ROOT);
         String role = request.role() == null || request.role().isBlank()
                 ? "USER"
                 : request.role().trim().toUpperCase(java.util.Locale.ROOT);
-        if (!List.of("USER", "ADMIN").contains(role)) {
-            throw ApiException.badRequest("INVALID_ROLE", "Role must be USER or ADMIN");
+        if (!"USER".equals(role)) {
+            throw ApiException.badRequest("INVALID_ROLE", "New accounts start as regular users. Staff access requires an approved role assignment.");
         }
 
         BigDecimal balance = request.balance() == null ? BigDecimal.ZERO : request.balance();
@@ -83,44 +86,55 @@ public class AdminController {
 
     @GetMapping("/audit")
     public List<Map<String, Object>> audit(@RequestAttribute UUID userId, @RequestParam(defaultValue = "100") int limit) {
-        requireAdmin(userId);
-        return jdbc.queryForList("select id, workspace_id, project_id, actor_id, action, resource_id, metadata, created_at from audit_log order by created_at desc limit ?", Math.max(1, Math.min(500, limit)));
+        authorization.requirePermission(userId, "audit.view", "team");
+        return jdbc.queryForList("select id, actor_id, action, created_at from audit_log where workspace_id is null and project_id is null and action like 'ADMIN_%' order by created_at desc limit ?", Math.max(1, Math.min(500, limit)));
     }
 
     @GetMapping("/plans")
     public List<Map<String, Object>> plans(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "membership.view", "membership");
         return jdbc.queryForList("select id, plan_key, name, custom_model_enabled, max_devices, enabled from subscription_plan where plan_key in ('free', 'svip') order by case plan_key when 'free' then 0 else 1 end");
     }
 
     @GetMapping("/projects")
     public List<Map<String, Object>> projects(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
-        return jdbc.queryForList("select p.id, p.title, p.genre, p.pov, p.created_at, p.updated_at, u.email as owner_email, (select count(*) from novel_project_member pm where pm.project_id = p.id) as member_count, (select count(*) from novel_file_node f where f.project_id = p.id and f.deleted_at is null and f.node_type = 'FILE') as file_count from novel_project p join app_user u on u.id = p.created_by where p.deleted_at is null order by p.updated_at desc");
+        authorization.requirePermission(userId, "diagnostics.view", "team");
+        // Personal manuscripts are private to authors and are never listed in the admin console.
+        return List.of();
     }
 
     @GetMapping("/tasks")
     public List<Map<String, Object>> tasks(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
-        return jdbc.queryForList("select t.id, t.project_id, p.title as project_title, t.task_type, t.status, t.error_code, t.created_by, t.created_at, t.updated_at from ai_task t join novel_project p on p.id = t.project_id order by t.created_at desc limit 200");
+        authorization.requirePermission(userId, "tasks.view", "ai_service");
+        boolean canAssign = authorization.hasPermission(userId, "tasks.assign", "ai_service");
+        String sql = """
+                select t.id, t.task_type, t.status, t.error_code, t.created_at, t.updated_at,
+                       a.assignee_user_id, u.display_name as assignee_name, a.assigned_at
+                  from ai_task t
+                  left join admin_task_assignment a on a.task_id = t.id
+                  left join app_user u on u.id = a.assignee_user_id
+                """ + (canAssign ? "" : " where a.assignee_user_id = ?") + " order by t.created_at desc limit 200";
+        if (canAssign) return jdbc.queryForList(sql);
+        return jdbc.queryForList(sql, userId);
     }
 
     @GetMapping("/backups")
     public List<Map<String, Object>> backups(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
-        return jdbc.queryForList("select b.id, b.project_id, p.title as project_title, b.user_id, b.device_id, b.file_count, b.byte_count, b.content_hash, b.created_at from backup_manifest b join novel_project p on p.id = b.project_id order by b.created_at desc limit 200");
+        authorization.requirePermission(userId, "diagnostics.view", "team");
+        // Backup manifests describe private writing libraries and are excluded from admin views.
+        return List.of();
     }
 
     @GetMapping("/settings")
     public Map<String, Object> settings(@RequestAttribute UUID userId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "diagnostics.view", "team");
         return Map.of("product", "AiWriter", "version", "2.2.0", "storage", "postgresql", "features", Map.of("customService", true, "skills", true, "billing", false));
     }
 
     @PatchMapping("/users/{targetUserId}/plan")
     @Transactional
     public void changePlan(@RequestAttribute UUID userId, @PathVariable UUID targetUserId, @RequestBody Map<String, String> request) {
-        requireAdmin(userId); String planKey = request.get("planKey"); String status = request.getOrDefault("status", "ACTIVE");
+        authorization.requirePermission(userId, "membership.change", "membership"); String planKey = request.get("planKey"); String status = request.getOrDefault("status", "ACTIVE");
         String normalizedPlanKey = planKey == null ? "" : planKey.trim().toLowerCase(java.util.Locale.ROOT);
         if (!List.of("free", "svip").contains(normalizedPlanKey) || !"ACTIVE".equalsIgnoreCase(status)) throw ApiException.badRequest("INVALID_SUBSCRIPTION", "Only active free or SVIP membership is available");
         if (jdbc.query("select id from app_user where id = ?", (rs, row) -> rs.getObject(1), targetUserId).isEmpty()) throw ApiException.notFound("User not found");
@@ -131,7 +145,8 @@ public class AdminController {
     @DeleteMapping("/users/{targetUserId}")
     @Transactional
     public Map<String, Object> deleteUser(@RequestAttribute UUID userId, @PathVariable UUID targetUserId) {
-        requireAdmin(userId);
+        authorization.requirePermission(userId, "users.delete", "membership");
+        if (authorization.isAdmin(targetUserId)) throw ApiException.forbidden();
         if (userId.equals(targetUserId)) {
             throw ApiException.badRequest("CANNOT_DELETE_SELF", "不能删除当前登录的管理员账号");
         }
@@ -169,11 +184,6 @@ public class AdminController {
 
         audit.record("ADMIN_USER_DELETE", userId, null, targetUserId, Map.of("deletedUserId", targetUserId));
         return Map.of("message", "User deleted successfully");
-    }
-
-    private void requireAdmin(UUID userId) {
-        String role = jdbc.query("select role from app_user where id = ?", (rs, row) -> rs.getString(1), userId).stream().findFirst().orElse("USER");
-        if (!"ADMIN".equals(role)) throw ApiException.forbidden();
     }
 
     private String userListSql() {

@@ -12,6 +12,7 @@ const values = new Map([
   })],
 ]);
 const requests = [];
+const credentials = new Map();
 
 const context = {
   URLSearchParams,
@@ -28,7 +29,15 @@ const context = {
   },
   window: { addEventListener() {} },
   __TAURI_INTERNALS__: {
-    async invoke() { return null; },
+    async invoke(command, args) {
+      if (command === "local_secret_get") return credentials.get(args.key) || null;
+      if (command === "local_secret_set") {
+        if (args.key.includes("unavailable")) throw Error("Credential store unavailable");
+        credentials.set(args.key, args.value);
+      }
+      if (command === "local_secret_delete") credentials.delete(args.key);
+      return null;
+    },
   },
   fetch: async (url, options = {}) => {
     requests.push({ url: String(url), options });
@@ -55,3 +64,8 @@ assert.ok(completion, "desktop chat should call the built-in model proxy");
 assert.equal(completion.options.headers.Authorization, "Bearer desktop-token");
 assert.equal(Object.hasOwn(JSON.parse(completion.options.body), "projectId"), false,
   "desktop-local book IDs must not be sent as built-in model project IDs");
+
+assert.equal(credentials.get("aiwriter.accessToken"), "desktop-token");
+assert.ok(!values.has("aiwriter.accessToken"));
+await assert.rejects(context.__AIWRITER_BACKEND__.invoke("set_channel_key", { id: "unavailable", key: "fixture-secret" }), /系统凭据库/);
+assert.ok(!Array.from(values.values()).includes("fixture-secret"));

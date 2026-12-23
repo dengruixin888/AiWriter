@@ -10,6 +10,9 @@ spring:
     properties:
       mail.smtp.auth: ${AIWRITER_MAIL_SMTP_AUTH:false}
       mail.smtp.starttls.enable: ${AIWRITER_MAIL_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   datasource:
     url: ${AIWRITER_DB_URL}
     username: ${AIWRITER_DB_USERNAME}
@@ -23,6 +26,8 @@ spring:
     baseline-on-migrate: false
 
 springdoc:
+  swagger-ui:
+    enabled: false
   api-docs:
     enabled: false
 
@@ -33,16 +38,14 @@ management:
         include: health,prometheus
   endpoint:
     health:
-      show-details: always
+      show-details: never
   health:
     mail:
       enabled: ${AIWRITER_MAIL_HEALTH_ENABLED:false}
-  swagger-ui:
-    enabled: false
 
 aiwriter:
   auth:
-    require-email-verification: ${AIWRITER_REQUIRE_EMAIL_VERIFICATION:false}
+    require-email-verification: ${AIWRITER_REQUIRE_EMAIL_VERIFICATION:true}
     expose-dev-token: false
   mail:
     from: ${AIWRITER_MAIL_FROM:noreply@aiwriter.com}
