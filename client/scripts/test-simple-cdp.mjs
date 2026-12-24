@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'url';
 
-const { default: WebSocket } = await import(pathToFileURL('E:/AiWriter/admin-console/node_modules/.pnpm/ws@8.19.0/node_modules/ws/index.js'));
+const { default: WebSocket } = await import(pathToFileURL('E:/AiWriter/console/node_modules/.pnpm/ws@8.19.0/node_modules/ws/index.js'));
 
 const res = await fetch('http://127.0.0.1:9333/json/list');
 const list = await res.json();

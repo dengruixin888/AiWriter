@@ -8,7 +8,7 @@ AiWriter 的支付前端包含源自 sub2api 的组件、类型、配置和页�
 - 本次参考的本地提交为 `6f43986c376d76144cb39c7a562c179e19ac7439`。
 - 上游根目录 `LICENSE` 标识 GNU Lesser General Public License version 3。原文副本保存在 `LICENSES/sub2api-LGPL-3.0.txt`。
 - 参考实现位于上游 `backend/internal/payment`、`backend/internal/service/payment_*`、`frontend/src/components/payment`、`frontend/src/api/payment.ts` 及相关页面。
-- AiWriter 的相关实现位于 `backend/src/main/java/com/aiwriter/backend/billing`、`admin-console/src/components/payment`、`admin-console/src/api/aiwriterPayment.ts`、`admin-console/src/views/user/AiWriter*` 与 `admin-console/src/views/admin/studio/PaymentOperations.vue`。
+- AiWriter 的相关实现位于 `backend/src/main/java/com/aiwriter/backend/billing`、`console/src/components/payment`、`console/src/api/aiwriterPayment.ts`、`console/src/views/user/AiWriter*` 与 `console/src/views/admin/studio/PaymentOperations.vue`。
 
 2026 年 12 月 16 日的改动包括 Java 网关适配、加密渠道配置、订单配置快照、独立支付收件与权益事务、退款恢复、UUID 与整数金额接口，以及 AiWriter 风格的购买和渠道管理页面。既有前端仍保留部分原页面，当前购买流程路由使用 AiWriter 专用页面。
 

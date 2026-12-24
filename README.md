@@ -10,7 +10,7 @@
 AiWriter
 ├── backend/            # [后端控制面] Java 21 + Spring Boot 3.3 + MyBatis-Plus + PostgreSQL + LangChain4j
 ├── client/             # [桌面客户端] Tauri 2 + Rust 原生宿主壳 + TypeScript + React
-├── admin-console/      # [管理后台] Vue 3 + Vite + TypeScript + Tailwind CSS
+├── console/      # [管理后台] Vue 3 + Vite + TypeScript + Tailwind CSS
 ├── assets/             # [写作前端基线] 核心 UI 资源、组件 Bundle、样式与静态图片
 ├── logos/              # [模型服务商资源] 各主流模型厂商与渠道图标
 ├── reference/          # [设计规范参考] 样式 Token 与界面数据模型契约
@@ -29,7 +29,7 @@ AiWriter
 2. **`client/`（写作桌面端系统）**
    - 采用 Tauri 2 + Rust 构建桌面原生外壳，集成 Windows 凭据管理器、本地 ReAct Agent 循环。
    - 包含前端编译流水线（`scripts/local-web.mjs`），将根目录写作基线与 TypeScript 桥接层打包生成 `client/web-dist/`。
-3. **`admin-console/`（管理控制台）**
+3. **`console/`（管理控制台）**
    - 独立的运营管理平台，负责用户权限、技能、提示词、可选会员管理和任务监控（`/admin/ops`）。
    - 默认端口：`5174`。
 4. **根目录写作前端基线**
@@ -66,7 +66,7 @@ mvn spring-boot:run
 ### 3.2 启动管理后台 (Admin Console)
 
 ```powershell
-cd admin-console
+cd console
 pnpm install # 或 npm install
 pnpm dev     # 或 npm run dev
 ```
@@ -126,7 +126,7 @@ cargo check
   ```
 - **管理后台构建与测试**：
   ```powershell
-  cd admin-console
+  cd console
   npm run build
   npm run test:run
   ```

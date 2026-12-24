@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { runInContext } from "node:vm";
-const { JSDOM } = createRequire(new URL("../../admin-console/package.json", import.meta.url))("jsdom");
+const { JSDOM } = createRequire(new URL("../../console/package.json", import.meta.url))("jsdom");
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const marker = "[data-aiwriter-account-links]";
 

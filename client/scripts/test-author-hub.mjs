@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInContext } from "node:vm";
-const { JSDOM } = createRequire(new URL("../../admin-console/package.json", import.meta.url))("jsdom");
+const { JSDOM } = createRequire(new URL("../../console/package.json", import.meta.url))("jsdom");
 
 const api = "http://127.0.0.1:8081/api/v1";
 const calls = [];

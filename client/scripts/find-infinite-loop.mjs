@@ -1,7 +1,7 @@
 import { spawn, execSync } from 'child_process';
 import { pathToFileURL } from 'url';
 
-const { default: WebSocket } = await import(pathToFileURL('E:/AiWriter/admin-console/node_modules/.pnpm/ws@8.19.0/node_modules/ws/index.js'));
+const { default: WebSocket } = await import(pathToFileURL('E:/AiWriter/console/node_modules/.pnpm/ws@8.19.0/node_modules/ws/index.js'));
 
 try { execSync('taskkill /F /IM AiWriter.exe /T 2>nul || exit 0'); } catch {}
 

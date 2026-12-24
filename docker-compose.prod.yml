@@ -82,7 +82,7 @@ services:
       - "80:80"
     volumes:
       - ./ops/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./admin-console/dist:/usr/share/nginx/html:ro
+      - ./console/dist:/usr/share/nginx/html:ro
     networks:
       - aiwriter-net
 
