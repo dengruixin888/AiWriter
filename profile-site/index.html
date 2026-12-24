@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>邓瑞鑫 · AI 应用开发 / AI Agent / 全栈工程师</title>
+    <meta
+      name="description"
+      content="邓瑞鑫（Deng Ruixin）个人主页 — AI 应用开发 / AI Agent 开发 / 全栈工程师（2027 届校招 / 可实习），AiWriter 开源项目独立开发者。"
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2309090b'/%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='none' stroke='%236366f1' stroke-opacity='0.5' stroke-width='2'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%23f4f4f5' font-family='system-ui,sans-serif' font-size='26' font-weight='700'%3EDR%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="ambient" aria-hidden="true">
+      <div class="glow glow-indigo"></div>
+      <div class="glow glow-amber"></div>
+      <div class="grid-bg"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a href="#top" class="brand">
+          <span class="brand-mark">DR</span>
+          <span class="brand-name" data-i18n="brandName">邓瑞鑫</span>
+        </a>
+
+        <nav class="nav" aria-label="Primary">
+          <a href="#project" data-i18n="nav.project">代表项目</a>
+          <a href="#workflow" data-i18n="nav.workflow">AI 工程流</a>
+          <a href="#experience" data-i18n="nav.experience">实习经历</a>
+          <a href="#skills" data-i18n="nav.skills">技术栈</a>
+          <a href="#contact" data-i18n="nav.contact">联系我</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="langToggle" class="btn-ghost mono" type="button">EN</button>
+          <a
+            href="https://writer.aixoai.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-primary-sm"
+            data-i18n="nav.aiwriter"
+          >
+            AiWriter 官网 ↗
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="container">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="status-pill">
+          <span class="dot"></span>
+          <span data-i18n="hero.status">2027 届校招 · 可稳定投入实习 · 全国 / 支持远程</span>
+        </div>
+
+        <h1 class="hero-title">
+          <span data-i18n="hero.name">邓瑞鑫</span>
+          <span class="hero-subtitle-gradient" data-i18n="hero.role">
+            AI 应用开发 · AI Agent · 全栈工程师
+          </span>
+        </h1>
+
+        <p class="hero-desc" data-i18n="hero.summary">
+          独立从 0 到 1 交付并上线开源 Local-First AI Agent 写作工作台 AiWriter。
+          重度使用 Claude Code、Codex、Cursor 进行契约驱动的 AI 协同研发，坚持以类型检查、集成测试、离线评测与人工 Code Review 把关上线质量。
+        </p>
+
+        <div class="hero-actions">
+          <a
+            href="https://writer.aixoai.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-primary"
+            data-i18n="hero.ctaProject"
+          >
+            体验 AiWriter 官网 ↗
+          </a>
+          <button id="resumeBtn" type="button" class="btn-secondary" data-i18n="hero.ctaResume">
+            下载 PDF 简历
+          </button>
+          <a
+            href="https://github.com/dengruixin888"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-link"
+          >
+            GitHub ↗
+          </a>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-val mono">3 Tiers</div>
+            <div class="metric-lbl" data-i18n="metrics.m1">独立交付桌面端 / 后端 / 管理后台</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val mono">13+ Suites</div>
+            <div class="metric-lbl" data-i18n="metrics.m2">Agent 自动化与离线评测集</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val mono">GPA 3.8</div>
+            <div class="metric-lbl" data-i18n="metrics.m3">计算机科学与技术（4.0 制）</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-val mono">7 / 7 Pass</div>
+            <div class="metric-lbl" data-i18n="metrics.m4">分布式锁 Redis 真实并发测试</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Flagship Project: AiWriter -->
+      <section id="project" class="section">
+        <div class="section-head">
+          <span class="eyebrow mono" data-i18n="project.eyebrow">FLAGSHIP PROJECT</span>
+          <h2 class="section-title" data-i18n="project.title">AiWriter — AI Agent 写作工作台</h2>
+          <p class="section-desc" data-i18n="project.meta">独立开发者 · 已开源 · 已上线生产环境</p>
+        </div>
+
+        <div class="project-showcase">
+          <div class="project-main">
+            <p class="project-lead" data-i18n="project.desc">
+              面向长篇内容创作的本地优先（Local-First）AI Agent 工作台，涵盖桌面写作端、云端控制面后端与独立运营管理后台三端系统，支持本地免费版（IndexedDB / 磁盘书库）与联网版（云同步 + 跨端续写 + 运营治理）双模式运行。
+            </p>
+
+            <div class="bullet-grid">
+              <div class="mini-card">
+                <h3 data-i18n="project.c1Title">Agent 引擎与多智能体闭环</h3>
+                <p data-i18n="project.c1Desc">
+                  本地 12 轮 ReAct 循环（80K Token 预算、4,096 输出上限、最多 8 次工具调用、写入/删除人工确认）；串联 Writer → Critic → Editor 有界 2 轮修订与 SteeringController 实时干预。
+                </p>
+              </div>
+              <div class="mini-card">
+                <h3 data-i18n="project.c2Title">MCP 协议与 RAG 四态记忆</h3>
+                <p data-i18n="project.c2Desc">
+                  实现标准 Stdio MCP（JSON-RPC 2.0 流式通信）与生命周期恢复；本地分块 + 词法 + 向量重排，云端 PostgreSQL 持久化实体、时间线冲突检测与分形摘要动态装配。
+                </p>
+              </div>
+              <div class="mini-card">
+                <h3 data-i18n="project.c3Title">生产级容错与异步队列</h3>
+                <p data-i18n="project.c3Desc">
+                  自研 ResilientLlmRouter（429/5xx 退避重试、三态熔断、主备切换）、Saga 事务回滚、AES-256-GCM 凭据加密与 PostgreSQL FOR UPDATE SKIP LOCKED 持久任务队列。
+                </p>
+              </div>
+              <div class="mini-card">
+                <h3 data-i18n="project.c4Title">可观测性与自动化评测</h3>
+                <p data-i18n="project.c4Desc">
+                  接入 OpenTelemetry / Langfuse V2 微链路追踪（脱敏正文仅留元数据与成本）；构建 13+ 套自动化测试与离线评测集，支持 PII 脱敏 Bad-Case 回流脚本。
+                </p>
+              </div>
+            </div>
+
+            <div class="tag-row">
+              <span class="tag mono">Java 21</span>
+              <span class="tag mono">Spring Boot 3.3</span>
+              <span class="tag mono">PostgreSQL · Flyway</span>
+              <span class="tag mono">Redis</span>
+              <span class="tag mono">LangChain4j</span>
+              <span class="tag mono">Tauri 2 · Rust</span>
+              <span class="tag mono">React 19</span>
+              <span class="tag mono">Vue 3 · TypeScript</span>
+              <span class="tag mono">Docker · Caddy</span>
+            </div>
+
+            <div class="project-links">
+              <a href="https://writer.aixoai.com" target="_blank" rel="noopener noreferrer" class="btn-primary-sm" data-i18n="project.visitSite">
+                访问 AiWriter 官网 ↗
+              </a>
+              <a href="https://github.com/dengruixin888/AiWriter" target="_blank" rel="noopener noreferrer" class="btn-ghost" data-i18n="project.visitRepo">
+                查看 GitHub 源码 ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI Coding Workflow -->
+      <section id="workflow" class="section">
+        <div class="section-head">
+          <span class="eyebrow mono" data-i18n="workflow.eyebrow">ENGINEERING WORKFLOW</span>
+          <h2 class="section-title" data-i18n="workflow.title">AI 编程工作流与工程实践</h2>
+          <p class="section-desc" data-i18n="workflow.desc">
+            重度使用 Claude Code、Codex、Cursor 等 CLI / Agent 工具，把模糊需求转化为可验收、可回滚的线上系统。
+          </p>
+        </div>
+
+        <div class="workflow-grid">
+          <div class="flow-step">
+            <span class="step-num mono">01</span>
+            <h3 data-i18n="workflow.s1Title">需求拆解</h3>
+            <p data-i18n="workflow.s1Desc">把开放式目标拆为最小可交付 MVP，明确边界条件与非目标。</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num mono">02</span>
+            <h3 data-i18n="workflow.s2Title">架构与接口契约</h3>
+            <p data-i18n="workflow.s2Desc">先锁定表结构、API DTO 与安全约束，再进入代码生成。</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num mono">03</span>
+            <h3 data-i18n="workflow.s3Title">AI 协同重构</h3>
+            <p data-i18n="workflow.s3Desc">用 Claude Code / Codex / Cursor 完成跨文件实现与上下文管理。</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num mono">04</span>
+            <h3 data-i18n="workflow.s4Title">人工 Review</h3>
+            <p data-i18n="workflow.s4Desc">逐项核查事务、并发一致性、权限越权与 SQL / XSS 安全边界。</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num mono">05</span>
+            <h3 data-i18n="workflow.s5Title">自动化验收</h3>
+            <p data-i18n="workflow.s5Desc">跑通类型检查、单测/集成测试与离线评测回归门禁。</p>
+          </div>
+          <div class="flow-step">
+            <span class="step-num mono">06</span>
+            <h3 data-i18n="workflow.s6Title">容器化上线</h3>
+            <p data-i18n="workflow.s6Desc">Docker Compose + Caddy 发布，保留回滚点与可观测日志。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Internship Experience -->
+      <section id="experience" class="section">
+        <div class="section-head">
+          <span class="eyebrow mono" data-i18n="exp.eyebrow">EXPERIENCE & EDUCATION</span>
+          <h2 class="section-title" data-i18n="exp.title">实习经历与教育背景</h2>
+        </div>
+
+        <div class="timeline">
+          <article class="timeline-item">
+            <div class="timeline-head">
+              <div>
+                <h3 data-i18n="exp.company">北京合力金智科技发展有限公司</h3>
+                <p class="timeline-role" data-i18n="exp.role">Java 后端开发实习生 · 北京</p>
+              </div>
+              <span class="timeline-date mono">2026.02 – 2026.09</span>
+            </div>
+            <ul class="clean-list">
+              <li data-i18n="exp.b1">系统管理模块：参与企业级服务平台后端开发，负责用户、角色、部门、菜单、字典等基础模块接口维护与迭代。</li>
+              <li data-i18n="exp.b2">权限与安全：参与认证鉴权、RBAC 权限、Token 会话管理及数据权限方案维护，按角色与部门控制数据访问范围。</li>
+              <li data-i18n="exp.b3">分布式锁组件：参与注解式分布式锁 Starter 封装（可重入锁、读写锁、多 Key 锁），补充真实 Redis 集成测试，7 项测试全部通过（16 线程竞争同一 Key 最大临界区并发数为 1，锁等待 p95 为 469.22 ms）。</li>
+              <li data-i18n="exp.b4">网关链路：参与 Spring Cloud Gateway 维护，含统一鉴权、Token 校验、XSS 过滤、CORS、请求体大小限制与 Nacos 动态路由解析。</li>
+            </ul>
+          </article>
+
+          <article class="timeline-item">
+            <div class="timeline-head">
+              <div>
+                <h3 data-i18n="edu.school">黄河科技学院</h3>
+                <p class="timeline-role" data-i18n="edu.degree">计算机科学与技术 · 本科 · GPA 3.8 / 4.0</p>
+              </div>
+              <span class="timeline-date mono">2023.09 – 2027.06</span>
+            </div>
+            <p class="edu-courses" data-i18n="edu.courses">
+              主修课程：Java 程序设计、数据结构与算法、数据库原理、计算机网络、操作系统、软件工程
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Skills Matrix -->
+      <section id="skills" class="section">
+        <div class="section-head">
+          <span class="eyebrow mono" data-i18n="skills.eyebrow">TECHNICAL MATRIX</span>
+          <h2 class="section-title" data-i18n="skills.title">专业技能</h2>
+        </div>
+
+        <div class="skills-grid">
+          <div class="skill-card">
+            <h3 data-i18n="skills.g1Title">AI 编程与上下文工程</h3>
+            <p data-i18n="skills.g1Desc">Claude Code、Codex、Cursor 端到端交付；擅长需求拆解、规则约束、上下文管理、AI 生成代码审查与自动化验收。</p>
+          </div>
+          <div class="skill-card">
+            <h3 data-i18n="skills.g2Title">AI Agent 与大模型应用</h3>
+            <p data-i18n="skills.g2Desc">ReAct / Multi-Agent 编排、Tool / Function Calling、Stdio MCP、Skill 与 Prompt 工程、RAG 混合检索、LangChain4j、四态记忆治理与熔断容错。</p>
+          </div>
+          <div class="skill-card">
+            <h3 data-i18n="skills.g3Title">后端与微服务</h3>
+            <p data-i18n="skills.g3Desc">Java 21 / 17、Spring Boot 3.3、Spring Cloud 2023、Nacos、Gateway、OpenFeign、MyBatis-Plus、Shiro、JWT、RBAC 与多租户隔离。</p>
+          </div>
+          <div class="skill-card">
+            <h3 data-i18n="skills.g4Title">数据、中间件与全栈</h3>
+            <p data-i18n="skills.g4Desc">PostgreSQL、MySQL、Redis、Redisson、RabbitMQ、SSE；TypeScript、React 19、Vue 3、Vite、Tailwind CSS、Tauri 2 + Rust、IndexedDB。</p>
+          </div>
+          <div class="skill-card skill-card-wide">
+            <h3 data-i18n="skills.g5Title">工程化与云端部署</h3>
+            <p data-i18n="skills.g5Desc">Docker / Compose、Caddy、Nginx、Linux、Git、Maven、JUnit、Vitest、Testcontainers、OpenTelemetry / Langfuse V2。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contact -->
+      <section id="contact" class="section contact-section">
+        <div class="contact-card">
+          <div>
+            <span class="eyebrow mono" data-i18n="contact.eyebrow">CONTACT</span>
+            <h2 class="section-title" data-i18n="contact.title">期待交流与合作</h2>
+            <p class="section-desc" data-i18n="contact.desc">
+              欢迎联系实习 / 2027 届校招机会，或交流 AI Agent 工程化与开源项目。支持现场演示 AiWriter 与 AI 编程工作流。
+            </p>
+          </div>
+
+          <div class="contact-list">
+            <button type="button" class="contact-item" data-copy="dengruixin0@gmail.com">
+              <span class="contact-label mono">Email</span>
+              <span class="contact-value mono">dengruixin0@gmail.com</span>
+              <span class="copy-hint" data-i18n="contact.copy">复制</span>
+            </button>
+
+            <button type="button" class="contact-item" data-copy="19273723391">
+              <span class="contact-label mono" data-i18n="contact.phoneLabel">电话</span>
+              <span class="contact-value mono">19273723391</span>
+              <span class="copy-hint" data-i18n="contact.copy">复制</span>
+            </button>
+
+            <a
+              href="https://github.com/dengruixin888"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="contact-item"
+            >
+              <span class="contact-label mono">GitHub</span>
+              <span class="contact-value mono">github.com/dengruixin888</span>
+              <span class="copy-hint">↗</span>
+            </a>
+
+            <a
+              href="https://writer.aixoai.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="contact-item"
+            >
+              <span class="contact-label mono">AiWriter</span>
+              <span class="contact-value mono">writer.aixoai.com</span>
+              <span class="copy-hint">↗</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span class="mono">© 2026 Deng Ruixin · profile.aixoai.com</span>
+        <div class="footer-links">
+          <a href="https://writer.aixoai.com" target="_blank" rel="noopener noreferrer">AiWriter</a>
+          <a href="https://github.com/dengruixin888" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

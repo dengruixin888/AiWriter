@@ -180,7 +180,12 @@ const routes: RouteRecordRaw[] = [
   // ==================== User Routes ====================
   {
     path: '/',
-    redirect: '/home'
+    name: 'OfficialSite',
+    component: () => import('@/views/OfficialSiteView.vue'),
+    meta: {
+      requiresAuth: false,
+      title: 'AiWriter - Local-First AI Agent 写作工作台'
+    }
   },
   {
     path: '/dashboard',

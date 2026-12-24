@@ -12,17 +12,30 @@ tg.aixoai.com {
 }
 
 writer.aixoai.com {
-	root * /data/aiwriter/releases/20261216-console
+	root * /data/aiwriter/releases/20261224-sites
 	handle /api/* {
 		reverse_proxy 127.0.0.1:18081
 	}
 	handle /actuator/health {
 		reverse_proxy 127.0.0.1:18081
 	}
+	handle /download/* {
+		file_server
+	}
 	handle /assets/* {
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+profile.aixoai.com {
+	root * /data/profile/releases/20261224
+	encode gzip zstd
 	handle {
 		header Cache-Control "no-cache"
 		try_files {path} /index.html
