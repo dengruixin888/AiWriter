@@ -73,7 +73,7 @@ public class SkillPlazaController {
                        coalesce(v.version, 0) as version, coalesce(v.instructions, '') as instructions
                   from skill_definition d
                   left join lateral (select version, instructions from skill_version where skill_id = d.id order by version desc limit 1) v on true
-                 where d.id = ? and d.builtin = false and d.enabled = true and d.archived_at is null
+                 where d.id = ? and d.enabled = true and d.archived_at is null
                 """, (rs, row) -> {
             Map<String, Object> item = card(rs.getObject("id", UUID.class), rs.getString("title"),
                     rs.getString("description"), rs.getInt("version"), rs.getLong("created_ms"),
@@ -119,7 +119,7 @@ public class SkillPlazaController {
                        exists(select 1 from user_skill_install i where i.user_id = ? and i.skill_id = d.id) as installed
                   from skill_definition d
                   left join lateral (select version from skill_version where skill_id = d.id order by version desc limit 1) v on true
-                 where d.builtin = false and d.enabled = true and d.archived_at is null
+                 where d.enabled = true and d.archived_at is null
                    and (? = '' or ? in ('all', 'chat'))
                    and (? = '%%' or lower(d.title) like ? or lower(d.description) like ? or lower(d.skill_name) like ?)
                  order by d.updated_at desc, d.title
