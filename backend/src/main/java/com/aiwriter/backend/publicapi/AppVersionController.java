@@ -24,22 +24,27 @@ public class AppVersionController {
     @Value("${aiwriter.app.portable-url:https://aiwriter.aixoai.com/download/AiWriter_latest.exe}")
     private String portableUrl;
 
+    @Value("${aiwriter.app.release-date:2026-11-04}")
+    private String releaseDate;
+
+    @Value("${aiwriter.app.changelog:海外云端多端同步与账号登录服务|支持爱发电创作会员直充与时长顺延|长篇小说本地离线写作与网络缓存优化|支持客户端自动检测版本与一键升级}")
+    private String changelog;
+
+    @Value("${aiwriter.app.force-update:false}")
+    private boolean forceUpdate;
+
     @GetMapping("/version")
     public Map<String, Object> getLatestVersion() {
+        List<String> notes = List.of(changelog.split("\\|"));
         return Map.of(
                 "latestVersion", latestVersion,
                 "minSupportedVersion", minSupportedVersion,
-                "releaseDate", "2026-11-04",
+                "releaseDate", releaseDate,
                 "title", "AiWriter v" + latestVersion + " 正式版",
-                "changelog", List.of(
-                        "海外云端多端同步与账号登录服务",
-                        "支持爱发电创作会员直充与时长顺延",
-                        "长篇小说本地离线写作与网络缓存优化",
-                        "支持客户端自动检测版本与一键升级"
-                ),
+                "changelog", notes,
                 "downloadUrl", downloadUrl,
                 "portableUrl", portableUrl,
-                "forceUpdate", false
+                "forceUpdate", forceUpdate
         );
     }
 }

@@ -4,10 +4,24 @@ import com.aiwriter.backend.project.service.ProjectAuthorizationService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class PolicyGate {
+    private static final Set<String> FORBIDDEN_PATH_SEGMENTS = Set.of(
+            ".", "..", ".git", ".env", ".env.prod", ".env.local",
+            "node_modules", "target", "src-tauri", "windows", "system32"
+    );
+    private static final Set<String> SENSITIVE_EXTENSIONS = Set.of(
+            ".exe", ".dll", ".bat", ".cmd", ".ps1", ".vbs", ".sh", ".bin", ".so"
+    );
+    private static final Set<String> RESERVED_DEVICE_NAMES = Set.of(
+            "con", "prn", "aux", "nul",
+            "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+            "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"
+    );
     private final ProjectAuthorizationService authorization;
 
     public PolicyGate(ProjectAuthorizationService authorization) { this.authorization = authorization; }
@@ -56,17 +70,48 @@ public class PolicyGate {
 
     private Decision validatePath(String path, boolean needsConfirmation, boolean confirmed) {
         if (path == null || path.isBlank() || path.length() > 512) return new Decision(false, "INVALID_PATH", needsConfirmation, "Path is invalid");
-        String normalized = path.replace('\\', '/');
-        if (normalized.startsWith("/") || normalized.contains(":") || List.of(normalized.split("/", -1)).stream().anyMatch(part -> part.equals("..") || part.equals(".") || part.isBlank())) return new Decision(false, "PATH_OUTSIDE_PROJECT", needsConfirmation, "Path is outside the project");
+        Decision safety = checkPathSafety(path, needsConfirmation);
+        if (!safety.allowed()) return safety;
         if (needsConfirmation && !confirmed) return new Decision(false, "CONFIRMATION_REQUIRED", true, "This operation changes project files");
         return new Decision(true, "ALLOWED", false, "");
     }
 
     private Decision validateReadPath(String path) {
         if (path == null || path.isBlank()) return new Decision(true, "ALLOWED", false, "");
+        if (path.length() > 512) return new Decision(false, "PATH_OUTSIDE_PROJECT", false, "Path is outside the project");
+        return checkPathSafety(path, false);
+    }
+
+    private Decision checkPathSafety(String path, boolean needsConfirmation) {
+        for (int i = 0; i < path.length(); i++) {
+            char ch = path.charAt(i);
+            if (ch < 0x20 || ch == 0x7f) {
+                return new Decision(false, "INVALID_PATH", needsConfirmation, "Path contains control characters");
+            }
+        }
         String normalized = path.replace('\\', '/');
-        if (normalized.length() > 512 || normalized.startsWith("/") || normalized.contains(":") || List.of(normalized.split("/", -1)).stream().anyMatch(part -> part.equals("..") || part.equals(".") || part.isBlank())) {
-            return new Decision(false, "PATH_OUTSIDE_PROJECT", false, "Path is outside the project");
+        if (normalized.startsWith("/") || normalized.contains(":")) {
+            return new Decision(false, "PATH_OUTSIDE_PROJECT", needsConfirmation, "Path is outside the project");
+        }
+        for (String part : normalized.split("/", -1)) {
+            if (part.isBlank() || part.endsWith(".") || part.endsWith(" ")) {
+                return new Decision(false, "PATH_OUTSIDE_PROJECT", needsConfirmation, "Path segment is invalid");
+            }
+            String lower = part.trim().toLowerCase(Locale.ROOT);
+            if (FORBIDDEN_PATH_SEGMENTS.contains(lower)) {
+                return new Decision(false, "FORBIDDEN_PATH_SEGMENT", needsConfirmation, "Access to restricted path segment is forbidden");
+            }
+            int dot = lower.indexOf('.');
+            String baseName = dot >= 0 ? lower.substring(0, dot) : lower;
+            if (RESERVED_DEVICE_NAMES.contains(baseName)) {
+                return new Decision(false, "RESERVED_DEVICE_NAME", needsConfirmation, "Reserved device name is forbidden");
+            }
+        }
+        String lowerPath = normalized.toLowerCase(Locale.ROOT);
+        for (String ext : SENSITIVE_EXTENSIONS) {
+            if (lowerPath.endsWith(ext)) {
+                return new Decision(false, "RESTRICTED_FILE_TYPE", needsConfirmation, "Restricted executable file type is forbidden");
+            }
         }
         return new Decision(true, "ALLOWED", false, "");
     }

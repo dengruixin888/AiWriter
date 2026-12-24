@@ -1241,20 +1241,6 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
     if (name === "spawn_agent_children") {
       return runLocalChildAgents(bookId, input || {}, context || {});
     }
-    if (name === "search_world") {
-      var query = String(input.query || "").trim();
-      if (!query || query.length > 500) return { error: "INVALID_WORLD_QUERY" };
-      if (isRemoteAgentProject({ bookId: bookId }) && await hasToken()) return request("/api/v1/projects/" + encodeURIComponent(String(bookId)) + "/agent/world/search?q=" + encodeURIComponent(query) + "&limit=8");
-      return (await localAgentPreparation({ bookId: bookId, message: query }, true)).world;
-    }
-    if (name === "propose_project_memory") {
-      var memoryKey = "aiwriter.agent.memory." + String(bookId), memoryItems = [];
-      try { memoryItems = JSON.parse(localStorage.getItem(memoryKey) || "[]"); } catch (_) {}
-      if (!Array.isArray(memoryItems)) memoryItems = [];
-      var proposed = { id: requestId(), kind: String(input.kind || "OTHER"), subject: String(input.subject || "").slice(0, 240), content: String(input.content || "").slice(0, 100000), confidence: 0.5, status: "PROPOSED", sourcePath: String(input.sourcePath || "").slice(0, 512), createdAt: Date.now(), updatedAt: Date.now() };
-      if (nativeInvoke || !isRemoteAgentProject({ bookId: bookId }) || !(await hasToken())) { memoryItems.unshift(proposed); localStorage.setItem(memoryKey, JSON.stringify(memoryItems.slice(0, 1000))); return proposed; }
-      return json("POST", "/api/v1/projects/" + encodeURIComponent(String(bookId)) + "/agent/memory", { kind: proposed.kind, subject: proposed.subject, content: proposed.content, confidence: proposed.confidence, status: proposed.status, sourcePath: proposed.sourcePath || null });
-    }
     if (nativeInvoke) {
       if (name === "list_project_files") return localLibraryTree(bookId, await nativeInvoke("local_library_snapshot", { bookId: String(bookId) }));
       if (name === "read_files") return Promise.all((input.filePaths || []).map(async function (path) { var relative = String(path).replace(/^小说目录\//, ""); var item = await nativeInvoke("local_library_read", { bookId: String(bookId), path: relative }); rememberLocalRevision(bookId, relative, item.modifiedAt); return { path: path, content: item.content || "", revision: item.modifiedAt || "" }; }));
@@ -1794,12 +1780,6 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
   }
   async function authorizeAgentTool(args, toolName, input) {
     var writeOperation = ["create_or_overwrite_file", "patch_file_content", "delete_file"].indexOf(toolName) >= 0;
-    if (toolName === "propose_project_memory") {
-      var userRequest = String(args && args.message || "");
-      var explicitMemory = /(记住|记下来|加入记忆|作为长期记忆|remember this|remember that|save.{0,16}memory)/i.test(userRequest);
-      var memoryNegation = /(不要|别|无需|不需要|do not|don't).{0,10}(记住|记下来|加入记忆|remember|memory)/i.test(userRequest);
-      if (!explicitMemory || memoryNegation) return { allowed: false, code: "MEMORY_NOT_REQUESTED", requiresConfirmation: false, message: "本轮用户没有明确要求保存记忆" };
-    }
     function validProjectPath(value) {
       var runtime = globalThis.AiWriterAgentRuntime;
       if (runtime && typeof runtime.validateProjectPath === "function") {
@@ -3290,10 +3270,8 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
         return createdSkill.id;
       }
       case "prompt_list":
-        if (!(await hasToken())) throw new Error("请登录 AiWriter 账号后查看提示词库");
         return request("/api/v1/prompts");
       case "prompt_detail": {
-        if (!(await hasToken())) throw new Error("请登录 AiWriter 账号后查看提示词库");
         var promptKey = String(args.promptKey || "").trim();
         if (!promptKey) throw new Error("缺少提示词标识");
         return request("/api/v1/prompts/" + encodeURIComponent(promptKey));

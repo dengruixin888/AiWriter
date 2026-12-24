@@ -411,17 +411,30 @@ fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), String> {
 }
 
 fn valid_relative_path(value: &str) -> Result<PathBuf, String> {
+    if value.len() > 512 || value.chars().any(|ch| ch.is_control()) {
+        return Err("文件路径无效".into());
+    }
     let normalized = value.replace('\\', "/");
     if normalized.trim().is_empty() || normalized.starts_with('/') || normalized.contains(':') {
         return Err("文件路径无效".into());
     }
     let mut path = PathBuf::new();
     for part in normalized.split('/') {
-        if part.is_empty() || part == "." {
+        if part.is_empty() {
             continue;
         }
-        if part == ".." {
+        if part == "." || part == ".." || part.ends_with('.') || part.ends_with(' ') {
             return Err("文件路径无效".into());
+        }
+        let lower = part.trim().to_ascii_lowercase();
+        let base = lower.split('.').next().unwrap_or("");
+        if matches!(
+            base,
+            "con" | "prn" | "aux" | "nul"
+                | "com1" | "com2" | "com3" | "com4" | "com5" | "com6" | "com7" | "com8" | "com9"
+                | "lpt1" | "lpt2" | "lpt3" | "lpt4" | "lpt5" | "lpt6" | "lpt7" | "lpt8" | "lpt9"
+        ) {
+            return Err("文件路径包含系统保留名称".into());
         }
         path.push(part);
     }
@@ -430,6 +443,31 @@ fn valid_relative_path(value: &str) -> Result<PathBuf, String> {
     }
     Ok(path)
 }
+
+fn is_reparse_point(metadata: &std::fs::Metadata) -> bool {
+    if metadata.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+        if (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+            return true;
+        }
+    }
+    false
+}
+
+fn ensure_book_writable(book_id: &str) -> Result<(), String> {
+    let access = get_book_access(book_id.to_string())?;
+    if !access.full {
+        return Err("BOOK_READ_ONLY: 当前作品处于只读保护状态，已拦截写操作".into());
+    }
+    Ok(())
+}
+
+const MAX_LOCAL_WRITE_BYTES: usize = 2 * 1024 * 1024;
 
 fn book_from_manifest(
     root: &Path,
@@ -944,13 +982,14 @@ fn scan_book_files(root: &Path, book_id: &str) -> Result<Vec<LibraryFile>, Strin
 fn safe_book_file(book_root: &Path, relative: &Path) -> Result<PathBuf, String> {
     let parts = relative.components().collect::<Vec<_>>();
     let mut path = book_root.to_path_buf();
+    let canonical_root = std::fs::canonicalize(book_root).ok();
     for (index, part) in parts.iter().enumerate() {
         path.push(part.as_os_str());
         match std::fs::symlink_metadata(&path) {
             Ok(metadata) => {
                 let kind = metadata.file_type();
-                if kind.is_symlink() {
-                    return Err("小说文件路径不能经过符号链接".into());
+                if is_reparse_point(&metadata) {
+                    return Err("SYMLINK_ESCAPE_BLOCKED: 小说文件路径不能经过符号链接或目录联接".into());
                 }
                 if index + 1 < parts.len() && !kind.is_dir() {
                     return Err("文件路径无效".into());
@@ -961,6 +1000,20 @@ fn safe_book_file(book_root: &Path, relative: &Path) -> Result<PathBuf, String> 
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.to_string()),
+        }
+    }
+    if let Some(root_canon) = canonical_root {
+        let mut ancestor = path.as_path();
+        while !ancestor.exists() {
+            match ancestor.parent() {
+                Some(parent) => ancestor = parent,
+                None => break,
+            }
+        }
+        if let Ok(canon_ancestor) = std::fs::canonicalize(ancestor) {
+            if !canon_ancestor.starts_with(&root_canon) {
+                return Err("PATH_OUTSIDE_PROJECT: 路径超出当前作品目录边界".into());
+            }
         }
     }
     let extension = path
@@ -980,6 +1033,9 @@ fn write_checked_file(
     content: &str,
     expected_modified_at: &str,
 ) -> Result<LocalFileRevision, String> {
+    if content.len() > MAX_LOCAL_WRITE_BYTES {
+        return Err("FILE_TOO_LARGE: 单次写入内容超过 2 MB 上限".into());
+    }
     let file = safe_book_file(book_root, relative)?;
     if file.exists() {
         let current = file_modified(&file);
@@ -1196,6 +1252,7 @@ pub fn local_library_write(
     content: String,
     expected_modified_at: String,
 ) -> Result<LocalFileRevision, String> {
+    ensure_book_writable(&book_id)?;
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
     let manifest = read_manifest(&root)?;
     let (_, book_root) = book_from_manifest(&root, &manifest, &book_id)?;
@@ -1330,6 +1387,7 @@ pub fn local_library_delete_file(
     path: String,
     expected_modified_at: String,
 ) -> Result<(), String> {
+    ensure_book_writable(&book_id)?;
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
     let manifest = read_manifest(&root)?;
     let (_, book_root) = book_from_manifest(&root, &manifest, &book_id)?;
@@ -1350,6 +1408,7 @@ pub fn local_library_rename_file(
     to: String,
     expected_modified_at: String,
 ) -> Result<(), String> {
+    ensure_book_writable(&book_id)?;
     let root = configured_library_root()?.ok_or_else(|| "尚未选择小说目录".to_string())?;
     let manifest = read_manifest(&root)?;
     let (_, book_root) = book_from_manifest(&root, &manifest, &book_id)?;

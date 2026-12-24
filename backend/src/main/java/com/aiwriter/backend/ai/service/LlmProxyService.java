@@ -145,6 +145,8 @@ public class LlmProxyService {
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     throw unavailable();
+                } catch (UpstreamClientException ex) {
+                    throw ApiException.badRequest("UPSTREAM_CLIENT_ERROR", "模型请求参数或认证异常 (HTTP " + ex.statusCode + ")");
                 } catch (Exception ex) {
                     Route next = backup == null ? null : route(backup);
                     if (next == null) throw unavailable();
@@ -261,8 +263,12 @@ public class LlmProxyService {
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload)))
                 .build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300)
-            throw new java.io.IOException("Upstream HTTP " + response.statusCode());
+        int status = response.statusCode();
+        if (status == 400 || status == 401 || status == 403 || status == 422) {
+            throw new UpstreamClientException(status);
+        }
+        if (status < 200 || status >= 300)
+            throw new java.io.IOException("Upstream HTTP " + status);
 
         JsonNode json = mapper.readTree(response.body());
         JsonNode choice = json.path("choices").path(0);
@@ -294,5 +300,13 @@ public class LlmProxyService {
             catch (NumberFormatException ignored) { return fallback; }
         }
         return fallback;
+    }
+
+    private static final class UpstreamClientException extends RuntimeException {
+        private final int statusCode;
+        private UpstreamClientException(int statusCode) {
+            super("Upstream client error HTTP " + statusCode);
+            this.statusCode = statusCode;
+        }
     }
 }

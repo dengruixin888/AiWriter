@@ -153,24 +153,24 @@ export function hashStringSha256(value: string): string {
 }
 
 export async function computeContentSha256(content: string): Promise<string> {
-  if (globalThis.crypto?.subtle && typeof TextEncoder === "function") {
-    try {
-      const buffer = new TextEncoder().encode(content);
-      const digest = await globalThis.crypto.subtle.digest("SHA-256", buffer);
-      return Array.from(new Uint8Array(digest))
-        .map((byte) => byte.toString(16).padStart(2, "0"))
-        .join("");
-    } catch {
-      // Fallback to deterministic pseudo-hash when subtle crypto unavailable
-    }
+  if (!globalThis.crypto?.subtle || typeof TextEncoder !== "function") {
+    throw new Error("当前运行环境不支持密码学 SHA-256 校验（crypto.subtle 不可用）");
   }
-  return hashStringSha256(content);
+  const buffer = new TextEncoder().encode(content);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 export async function verifySkillVersionSignature(content: string, expectedSha256: string): Promise<boolean> {
   if (!expectedSha256 || !expectedSha256.trim()) return false;
-  const actualSha256 = await computeContentSha256(content);
-  return actualSha256.toLowerCase() === expectedSha256.trim().toLowerCase();
+  try {
+    const actualSha256 = await computeContentSha256(content);
+    return actualSha256.toLowerCase() === expectedSha256.trim().toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 export function enforceToolPolicy(

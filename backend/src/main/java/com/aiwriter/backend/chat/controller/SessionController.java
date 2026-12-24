@@ -108,7 +108,7 @@ public class SessionController {
     }
     private String normalizeMode(String value) {
         String mode = value == null ? "CHAT" : value.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!mode.equals("CHAT") && !mode.equals("AGENT")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mode must be CHAT or AGENT");
+        if (!mode.equals("CHAT") && !mode.equals("AGENT") && !mode.equals("CREW")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mode must be CHAT, AGENT, or CREW");
         return mode;
     }
     private UUID ownerProject(UUID userId, UUID sessionId) { return jdbc.query("select s.project_id from conversation_session s join novel_project_member m on m.project_id = s.project_id and m.user_id = ? where s.id = ?", (rs, row) -> rs.getObject(1, UUID.class), userId, sessionId).stream().findFirst().orElseThrow(() -> ApiException.notFound("Session not found")); }

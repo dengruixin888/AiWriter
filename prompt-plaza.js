@@ -105,7 +105,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
       if (clean.endsWith(":8081")) clean = clean.replace(":8081", ":8080");
       return clean + "/admin/prompts";
     }
-    return "http://199.7.140.15:8080/admin/prompts";
+    return "https://aiwriter.aixoai.com/admin/prompts";
   }
 
   function openAdminConsole() {
@@ -478,13 +478,6 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
         '<div class="plaza-nav__group" style="display:none">' +
           '<div class="plaza-nav__caption">我的分类</div>' +
           '<div id="prompt-local-nav-list"></div>' +
-        '</div>' +
-        '<div class="plaza-nav__group">' +
-          '<div class="plaza-nav__caption">在线广场</div>' +
-          '<button type="button" class="plaza-nav__item" id="prompt-goto-online">' +
-            getCategorySvg("bulb") +
-            '<span>去在线广场挑选</span>' +
-          '</button>' +
         '</div>' +
       '</aside>' +
       '<main class="plaza-main">' +
