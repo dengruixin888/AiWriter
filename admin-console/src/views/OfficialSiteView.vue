@@ -433,37 +433,37 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="site-shell min-h-screen bg-[#09090b] text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
-    <!-- Subtle Ambient Glow -->
+  <div class="site-shell min-h-screen bg-[#faf8f4] text-[#1c1917] antialiased selection:bg-[#e7d5ad] selection:text-[#1c1917]">
+    <!-- Subtle Warm Gold Ambient Glow -->
     <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      <div class="absolute left-1/2 top-[-220px] h-[520px] w-[920px] -translate-x-1/2 rounded-full bg-indigo-500/12 blur-[120px]"></div>
-      <div class="absolute right-[-160px] top-[38%] h-[360px] w-[360px] rounded-full bg-amber-500/6 blur-[110px]"></div>
-      <div class="bg-grid-pattern absolute inset-0 opacity-[0.035]"></div>
+      <div class="absolute left-1/2 top-[-220px] h-[480px] w-[940px] -translate-x-1/2 rounded-full bg-[#d4af62]/20 blur-[120px]"></div>
+      <div class="absolute right-[-160px] top-[38%] h-[380px] w-[380px] rounded-full bg-[#e7ce96]/25 blur-[110px]"></div>
+      <div class="bg-grid-pattern absolute inset-0 opacity-40"></div>
     </div>
 
     <!-- Header -->
-    <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-[#09090b]/80 backdrop-blur-xl">
+    <header class="sticky top-0 z-40 border-b border-[#b8934a]/20 bg-[#faf8f4]/85 backdrop-blur-xl">
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <a href="#top" class="flex items-center gap-2.5 text-zinc-100 transition hover:opacity-90">
-          <div class="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] p-1">
+        <a href="#top" class="flex items-center gap-2.5 text-[#1c1917] transition hover:opacity-85">
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg border border-[#b8934a]/35 bg-white p-1 shadow-sm">
             <img src="/logo.svg" alt="AiWriter" class="h-full w-full object-contain" />
           </div>
           <span class="text-base font-semibold tracking-tight">AiWriter</span>
-          <span class="hidden rounded-full border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-300 sm:inline-flex">
+          <span class="hidden rounded-full border border-[#b8934a]/35 bg-[#f5ecd7]/80 px-2 py-0.5 font-mono text-[10px] font-medium text-[#8f6e2d] sm:inline-flex">
             v{{ versionInfo.latestVersion }}
           </span>
         </a>
 
-        <nav class="hidden items-center gap-6 text-sm text-zinc-400 md:flex">
-          <a href="#features" class="transition hover:text-zinc-100">{{ content.nav.features }}</a>
-          <a href="#workbench" class="transition hover:text-zinc-100">{{ content.nav.workbench }}</a>
-          <a href="#architecture" class="transition hover:text-zinc-100">{{ content.nav.architecture }}</a>
-          <a href="#download" class="transition hover:text-zinc-100">{{ content.nav.download }}</a>
+        <nav class="hidden items-center gap-6 text-sm text-[#57534e] md:flex">
+          <a href="#features" class="transition hover:text-[#8f6e2d]">{{ content.nav.features }}</a>
+          <a href="#workbench" class="transition hover:text-[#8f6e2d]">{{ content.nav.workbench }}</a>
+          <a href="#architecture" class="transition hover:text-[#8f6e2d]">{{ content.nav.architecture }}</a>
+          <a href="#download" class="transition hover:text-[#8f6e2d]">{{ content.nav.download }}</a>
           <a
             :href="PROFILE_URL"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 transition hover:text-zinc-100"
+            class="inline-flex items-center gap-1 transition hover:text-[#8f6e2d]"
           >
             {{ content.nav.author }}
             <span class="text-xs opacity-60">↗</span>
@@ -473,7 +473,7 @@ onMounted(async () => {
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-lg border border-white/10 bg-white/[0.03] px-2.5 font-mono text-xs text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07]"
+            class="inline-flex h-8 items-center rounded-lg border border-[#b8934a]/25 bg-white/80 px-2.5 font-mono text-xs text-[#57534e] transition hover:border-[#b8934a]/50 hover:bg-white hover:text-[#8f6e2d]"
             @click="toggleLocale"
           >
             {{ locale === 'zh' ? 'EN' : '中文' }}
@@ -482,21 +482,21 @@ onMounted(async () => {
           <router-link
             v-if="!authStore.isAuthenticated"
             to="/register"
-            class="hidden h-8 items-center rounded-lg border border-white/10 px-3 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.06] sm:inline-flex"
+            class="hidden h-8 items-center rounded-lg border border-[#b8934a]/25 bg-white/80 px-3 text-xs font-medium text-[#1c1917] transition hover:border-[#b8934a]/50 hover:bg-[#f6f1e6] sm:inline-flex"
           >
             {{ content.nav.register }}
           </router-link>
 
           <router-link
             :to="consoleTarget"
-            class="inline-flex h-8 items-center rounded-lg bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-white"
+            class="inline-flex h-8 items-center rounded-lg bg-gradient-to-br from-[#c7a257] to-[#a9833a] px-3.5 text-xs font-semibold text-[#fffdf8] shadow-sm transition hover:from-[#b8934a] hover:to-[#96722d]"
           >
             {{ authStore.isAuthenticated ? content.nav.console : content.nav.login }}
           </router-link>
 
           <button
             type="button"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-zinc-300 md:hidden"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#b8934a]/25 bg-white/80 text-[#57534e] md:hidden"
             :aria-label="mobileMenuOpen ? 'Close menu' : 'Open menu'"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
@@ -509,13 +509,13 @@ onMounted(async () => {
       </div>
 
       <!-- Mobile Menu -->
-      <div v-if="mobileMenuOpen" class="border-t border-white/[0.07] bg-[#0c0c0f] px-4 py-3 md:hidden">
-        <div class="flex flex-col gap-2 text-sm text-zinc-300">
-          <a href="#features" class="rounded-md px-2 py-1.5 hover:bg-white/5" @click="mobileMenuOpen = false">{{ content.nav.features }}</a>
-          <a href="#workbench" class="rounded-md px-2 py-1.5 hover:bg-white/5" @click="mobileMenuOpen = false">{{ content.nav.workbench }}</a>
-          <a href="#architecture" class="rounded-md px-2 py-1.5 hover:bg-white/5" @click="mobileMenuOpen = false">{{ content.nav.architecture }}</a>
-          <a href="#download" class="rounded-md px-2 py-1.5 hover:bg-white/5" @click="mobileMenuOpen = false">{{ content.nav.download }}</a>
-          <a :href="PROFILE_URL" target="_blank" rel="noopener noreferrer" class="rounded-md px-2 py-1.5 hover:bg-white/5">
+      <div v-if="mobileMenuOpen" class="border-t border-[#b8934a]/20 bg-[#faf8f4] px-4 py-3 md:hidden">
+        <div class="flex flex-col gap-2 text-sm text-[#57534e]">
+          <a href="#features" class="rounded-md px-2 py-1.5 hover:bg-[#f5ecd7]/70" @click="mobileMenuOpen = false">{{ content.nav.features }}</a>
+          <a href="#workbench" class="rounded-md px-2 py-1.5 hover:bg-[#f5ecd7]/70" @click="mobileMenuOpen = false">{{ content.nav.workbench }}</a>
+          <a href="#architecture" class="rounded-md px-2 py-1.5 hover:bg-[#f5ecd7]/70" @click="mobileMenuOpen = false">{{ content.nav.architecture }}</a>
+          <a href="#download" class="rounded-md px-2 py-1.5 hover:bg-[#f5ecd7]/70" @click="mobileMenuOpen = false">{{ content.nav.download }}</a>
+          <a :href="PROFILE_URL" target="_blank" rel="noopener noreferrer" class="rounded-md px-2 py-1.5 hover:bg-[#f5ecd7]/70">
             {{ content.nav.author }} ↗
           </a>
         </div>
@@ -525,26 +525,26 @@ onMounted(async () => {
     <main id="top" class="relative z-10">
       <!-- Hero -->
       <section class="mx-auto max-w-6xl px-4 pb-16 pt-20 text-center sm:px-6 sm:pt-28">
-        <div class="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3.5 py-1 font-mono text-xs text-indigo-200">
-          <span class="h-1.5 w-1.5 rounded-full bg-indigo-400"></span>
+        <div class="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-[#b8934a]/35 bg-[#f5ecd7]/75 px-3.5 py-1 font-mono text-xs font-medium text-[#8f6e2d]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#b8934a]"></span>
           {{ content.hero.badge }}
         </div>
 
-        <h1 class="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-white sm:text-6xl sm:leading-[1.12]">
+        <h1 class="mx-auto max-w-4xl text-4xl font-bold tracking-tight text-[#1c1917] sm:text-6xl sm:leading-[1.12]">
           {{ content.hero.titleLine1 }}
-          <span class="block bg-gradient-to-r from-indigo-300 via-zinc-100 to-amber-200 bg-clip-text text-transparent">
+          <span class="block bg-gradient-to-r from-[#96722d] via-[#c7a257] to-[#8b6928] bg-clip-text text-transparent">
             {{ content.hero.titleLine2 }}
           </span>
         </h1>
 
-        <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+        <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-[#57534e] sm:text-lg">
           {{ content.hero.subtitle }}
         </p>
 
         <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
           <a
             href="#download"
-            class="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-500 px-6 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400"
+            class="inline-flex h-11 items-center gap-2 rounded-xl border border-[#8f6e2d]/20 bg-gradient-to-br from-[#c7a257] to-[#a9833a] px-6 text-sm font-semibold text-[#fffdf8] shadow-lg shadow-[#b8934a]/25 transition hover:from-[#b8934a] hover:to-[#96722d]"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16" />
@@ -554,7 +554,7 @@ onMounted(async () => {
 
           <router-link
             :to="consoleTarget"
-            class="inline-flex h-11 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-6 text-sm font-medium text-zinc-100 transition hover:border-white/25 hover:bg-white/[0.08]"
+            class="inline-flex h-11 items-center gap-2 rounded-xl border border-[#b8934a]/30 bg-white px-6 text-sm font-medium text-[#1c1917] shadow-sm transition hover:border-[#b8934a]/55 hover:bg-[#f6f1e6]"
           >
             {{ content.hero.ctaConsole }}
           </router-link>
@@ -563,7 +563,7 @@ onMounted(async () => {
             :href="GITHUB_URL"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium text-zinc-400 transition hover:text-zinc-100"
+            class="inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium text-[#57534e] transition hover:text-[#8f6e2d]"
           >
             <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
@@ -577,10 +577,10 @@ onMounted(async () => {
           <div
             v-for="metric in content.metrics"
             :key="metric.label"
-            class="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-4 py-4 text-left backdrop-blur-sm"
+            class="rounded-2xl border border-[#b8934a]/22 bg-white px-4 py-4 text-left shadow-[0_8px_24px_rgba(143,110,45,0.06)]"
           >
-            <div class="font-mono text-xl font-semibold text-white">{{ metric.value }}</div>
-            <div class="mt-1 text-xs leading-snug text-zinc-400">{{ metric.label }}</div>
+            <div class="font-mono text-xl font-bold text-[#8f6e2d]">{{ metric.value }}</div>
+            <div class="mt-1 text-xs leading-snug text-[#57534e]">{{ metric.label }}</div>
           </div>
         </div>
       </section>
@@ -589,17 +589,17 @@ onMounted(async () => {
       <section id="workbench" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div class="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p class="font-mono text-xs uppercase tracking-[0.2em] text-indigo-400">{{ content.workbench.eyebrow }}</p>
-            <h2 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ content.workbench.title }}</h2>
-            <p class="mt-2 max-w-xl text-sm text-zinc-400">{{ content.workbench.desc }}</p>
+            <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#8f6e2d]">{{ content.workbench.eyebrow }}</p>
+            <h2 class="mt-2 text-2xl font-bold tracking-tight text-[#1c1917] sm:text-3xl">{{ content.workbench.title }}</h2>
+            <p class="mt-2 max-w-xl text-sm text-[#57534e]">{{ content.workbench.desc }}</p>
           </div>
-          <div class="flex flex-wrap gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1">
+          <div class="flex flex-wrap gap-1.5 rounded-xl border border-[#b8934a]/25 bg-white/85 p-1 shadow-sm">
             <button
               v-for="tab in content.workbench.tabs"
               :key="tab.id"
               type="button"
               class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
-              :class="activeTab === tab.id ? 'bg-indigo-500 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'"
+              :class="activeTab === tab.id ? 'bg-gradient-to-br from-[#c7a257] to-[#a9833a] text-[#fffdf8] shadow-sm' : 'text-[#57534e] hover:text-[#8f6e2d]'"
               @click="activeTab = tab.id"
             >
               {{ tab.label }}
@@ -607,75 +607,75 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Simulated Desktop Studio -->
-        <div class="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#101014] shadow-2xl shadow-black/50">
-          <div class="flex items-center justify-between border-b border-white/[0.07] bg-[#141419] px-4 py-2.5">
+        <!-- Simulated Desktop Studio (Warm Paper Edition) -->
+        <div class="overflow-hidden rounded-2xl border border-[#b8934a]/30 bg-white shadow-[0_18px_50px_rgba(143,110,45,0.1)]">
+          <div class="flex items-center justify-between border-b border-[#b8934a]/20 bg-[#f8f3e8] px-4 py-2.5">
             <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-zinc-700"></span>
-              <span class="ml-3 font-mono text-[11px] text-zinc-500">AiWriter Desktop · ~/Books/NightTeahouse</span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#dfd1b2]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#dfd1b2]"></span>
+              <span class="h-2.5 w-2.5 rounded-full bg-[#dfd1b2]"></span>
+              <span class="ml-3 font-mono text-[11px] text-[#78716c]">AiWriter Desktop · ~/Books/NightTeahouse</span>
             </div>
-            <span class="rounded-md border border-emerald-400/20 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+            <span class="rounded-md border border-[#b8934a]/35 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-[#8f6e2d]">
               {{ previewContent.status }}
             </span>
           </div>
 
-          <div class="grid grid-cols-1 divide-y divide-white/[0.06] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          <div class="grid grid-cols-1 divide-y divide-[#b8934a]/15 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
             <!-- File Tree -->
-            <aside class="hidden p-4 font-mono text-xs text-zinc-400 lg:col-span-3 lg:block">
-              <div class="mb-3 text-[10px] uppercase tracking-widest text-zinc-500">Library</div>
+            <aside class="hidden bg-[#fdfbf7] p-4 font-mono text-xs text-[#57534e] lg:col-span-3 lg:block">
+              <div class="mb-3 text-[10px] uppercase tracking-widest text-[#9a8b70]">Library</div>
               <ul class="space-y-1.5">
-                <li class="rounded-md px-2 py-1 text-zinc-300">▾ 01_正文</li>
-                <li class="rounded-md px-2 py-1 pl-5 text-zinc-500">第12章_电报.md</li>
-                <li class="rounded-md px-2 py-1 pl-5 text-zinc-500">第13章_渡口.md</li>
-                <li class="rounded-md bg-indigo-500/15 px-2 py-1 pl-5 text-indigo-200">第14章_雨夜茶馆.md</li>
-                <li class="mt-2 rounded-md px-2 py-1 text-zinc-300">▾ 02_设定与世界观</li>
-                <li class="rounded-md px-2 py-1 pl-5 text-zinc-500">沈衡.md</li>
-                <li class="rounded-md px-2 py-1 pl-5 text-zinc-500">林晚照.md</li>
-                <li class="rounded-md px-2 py-1 pl-5 text-zinc-500">时间线.json</li>
-                <li class="mt-2 rounded-md px-2 py-1 text-zinc-500">▸ .aiwriter / backups</li>
+                <li class="rounded-md px-2 py-1 font-medium text-[#1c1917]">▾ 01_正文</li>
+                <li class="rounded-md px-2 py-1 pl-5 text-[#78716c]">第12章_电报.md</li>
+                <li class="rounded-md px-2 py-1 pl-5 text-[#78716c]">第13章_渡口.md</li>
+                <li class="rounded-md bg-[#f5ecd7] px-2 py-1 pl-5 font-medium text-[#8f6e2d]">第14章_雨夜茶馆.md</li>
+                <li class="mt-2 rounded-md px-2 py-1 font-medium text-[#1c1917]">▾ 02_设定与世界观</li>
+                <li class="rounded-md px-2 py-1 pl-5 text-[#78716c]">沈衡.md</li>
+                <li class="rounded-md px-2 py-1 pl-5 text-[#78716c]">林晚照.md</li>
+                <li class="rounded-md px-2 py-1 pl-5 text-[#78716c]">时间线.json</li>
+                <li class="mt-2 rounded-md px-2 py-1 text-[#78716c]">▸ .aiwriter / backups</li>
               </ul>
             </aside>
 
             <!-- Editor Pane -->
-            <div class="p-5 sm:p-6 lg:col-span-5">
-              <div class="mb-4 flex items-center justify-between border-b border-white/[0.06] pb-3">
-                <span class="font-mono text-xs text-zinc-300">{{ isZh ? '第14章_雨夜茶馆.md' : 'ch14_rainy_teahouse.md' }}</span>
-                <span class="font-mono text-[11px] text-zinc-500">Markdown · UTF-8</span>
+            <div class="bg-[#fffefc] p-5 sm:p-6 lg:col-span-5">
+              <div class="mb-4 flex items-center justify-between border-b border-[#b8934a]/15 pb-3">
+                <span class="font-mono text-xs font-medium text-[#1c1917]">{{ isZh ? '第14章_雨夜茶馆.md' : 'ch14_rainy_teahouse.md' }}</span>
+                <span class="font-mono text-[11px] text-[#78716c]">Markdown · UTF-8</span>
               </div>
-              <div class="space-y-3 text-sm leading-7 text-zinc-300">
-                <p class="font-semibold text-zinc-100">{{ isZh ? '十四、雨夜茶馆' : 'Chapter 14 — Rainy Teahouse' }}</p>
-                <p class="text-zinc-400">
+              <div class="space-y-3 text-sm leading-7 text-[#44403c]">
+                <p class="font-semibold text-[#1c1917]">{{ isZh ? '十四、雨夜茶馆' : 'Chapter 14 — Rainy Teahouse' }}</p>
+                <p class="text-[#57534e]">
                   {{
                     isZh
                       ? '檐下的雨帘被风斜斜掀开一角，铜壶里的水刚翻出第一串细泡。林晚照把那封未拆的信放在桌面中央，指腹在火漆边缘停了一瞬。'
                       : 'Wind peeled back the curtain of rain beneath the eaves as the copper kettle stirred. Lin Wanzhao set the unopened letter between them, her thumb lingering on the wax seal.'
                   }}
                 </p>
-                <p class="rounded-lg border border-indigo-400/20 bg-indigo-500/8 px-3 py-2 text-indigo-100">
+                <p class="rounded-lg border border-[#b8934a]/30 bg-[#faf4e6] px-3 py-2 text-[#5c4519]">
                   {{ previewContent.steps[1].text }}
                 </p>
               </div>
             </div>
 
             <!-- Agent Panel -->
-            <div class="bg-[#0d0d11] p-5 lg:col-span-4">
-              <div class="mb-3 rounded-lg border border-white/[0.07] bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
-                <span class="mr-1.5 font-mono text-[10px] uppercase text-amber-300">Prompt</span>
+            <div class="bg-[#fbf8f1] p-5 lg:col-span-4">
+              <div class="mb-3 rounded-lg border border-[#b8934a]/25 bg-white px-3 py-2 text-xs text-[#44403c]">
+                <span class="mr-1.5 font-mono text-[10px] font-semibold uppercase text-[#b8934a]">Prompt</span>
                 {{ previewContent.prompt }}
               </div>
               <div class="space-y-2.5">
                 <div
                   v-for="step in previewContent.steps"
                   :key="step.role"
-                  class="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"
+                  class="rounded-xl border border-[#b8934a]/22 bg-white p-3 shadow-sm"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-mono text-xs font-semibold text-zinc-100">{{ step.role }}</span>
-                    <span class="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">{{ step.state }}</span>
+                    <span class="font-mono text-xs font-semibold text-[#1c1917]">{{ step.role }}</span>
+                    <span class="rounded bg-[#f5ecd7] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#8f6e2d]">{{ step.state }}</span>
                   </div>
-                  <p class="mt-1.5 text-xs leading-relaxed text-zinc-400">{{ step.text }}</p>
+                  <p class="mt-1.5 text-xs leading-relaxed text-[#57534e]">{{ step.text }}</p>
                 </div>
               </div>
             </div>
@@ -686,22 +686,22 @@ onMounted(async () => {
       <!-- Features Bento Grid -->
       <section id="features" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div class="mb-10">
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-indigo-400">{{ content.features.eyebrow }}</p>
-          <h2 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ content.features.title }}</h2>
-          <p class="mt-2 max-w-2xl text-sm text-zinc-400">{{ content.features.desc }}</p>
+          <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#8f6e2d]">{{ content.features.eyebrow }}</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight text-[#1c1917] sm:text-3xl">{{ content.features.title }}</h2>
+          <p class="mt-2 max-w-2xl text-sm text-[#57534e]">{{ content.features.desc }}</p>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <article
             v-for="item in content.features.items"
             :key="item.title"
-            class="group rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 transition hover:border-indigo-400/30 hover:bg-white/[0.035]"
+            class="group rounded-2xl border border-[#b8934a]/22 bg-white p-6 shadow-[0_8px_24px_rgba(143,110,45,0.05)] transition hover:-translate-y-0.5 hover:border-[#b8934a]/50 hover:shadow-[0_14px_34px_rgba(143,110,45,0.1)]"
           >
-            <div class="mb-3 inline-flex rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] tracking-wider text-indigo-300">
+            <div class="mb-3 inline-flex rounded-md border border-[#b8934a]/30 bg-[#f8f2e4] px-2 py-0.5 font-mono text-[10px] font-medium tracking-wider text-[#8f6e2d]">
               {{ item.tag }}
             </div>
-            <h3 class="text-base font-semibold text-zinc-100">{{ item.title }}</h3>
-            <p class="mt-2 text-sm leading-relaxed text-zinc-400">{{ item.desc }}</p>
+            <h3 class="text-base font-semibold text-[#1c1917]">{{ item.title }}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[#57534e]">{{ item.desc }}</p>
           </article>
         </div>
       </section>
@@ -709,25 +709,25 @@ onMounted(async () => {
       <!-- Architecture -->
       <section id="architecture" class="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div class="mb-10">
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-amber-300">{{ content.architecture.eyebrow }}</p>
-          <h2 class="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ content.architecture.title }}</h2>
-          <p class="mt-2 max-w-2xl text-sm text-zinc-400">{{ content.architecture.desc }}</p>
+          <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#8f6e2d]">{{ content.architecture.eyebrow }}</p>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight text-[#1c1917] sm:text-3xl">{{ content.architecture.title }}</h2>
+          <p class="mt-2 max-w-2xl text-sm text-[#57534e]">{{ content.architecture.desc }}</p>
         </div>
 
         <div class="grid gap-4 md:grid-cols-3">
           <div
             v-for="(node, idx) in content.architecture.nodes"
             :key="node.layer"
-            class="relative rounded-2xl border border-white/[0.08] bg-[#0f0f13] p-6"
+            class="relative rounded-2xl border border-[#b8934a]/25 bg-white p-6 shadow-[0_8px_24px_rgba(143,110,45,0.06)]"
           >
             <div class="flex items-center justify-between">
-              <span class="font-mono text-[10px] tracking-widest text-zinc-500">{{ node.layer }}</span>
-              <span class="font-mono text-xs text-indigo-400">0{{ idx + 1 }}</span>
+              <span class="font-mono text-[10px] font-medium tracking-widest text-[#78716c]">{{ node.layer }}</span>
+              <span class="font-mono text-xs font-semibold text-[#b8934a]">0{{ idx + 1 }}</span>
             </div>
-            <h3 class="mt-2 text-base font-semibold text-white">{{ node.title }}</h3>
-            <ul class="mt-4 space-y-2 text-xs text-zinc-400">
+            <h3 class="mt-2 text-base font-semibold text-[#1c1917]">{{ node.title }}</h3>
+            <ul class="mt-4 space-y-2 text-xs text-[#57534e]">
               <li v-for="line in node.items" :key="line" class="flex items-start gap-2">
-                <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-indigo-400"></span>
+                <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#b8934a]"></span>
                 <span>{{ line }}</span>
               </li>
             </ul>
@@ -737,19 +737,19 @@ onMounted(async () => {
 
       <!-- Download Center -->
       <section id="download" class="mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6">
-        <div class="overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-b from-indigo-500/[0.08] via-[#101014] to-[#101014] p-6 sm:p-10">
+        <div class="overflow-hidden rounded-3xl border border-[#b8934a]/35 bg-gradient-to-b from-[#faf3e3] via-white to-white p-6 shadow-[0_18px_48px_rgba(143,110,45,0.1)] sm:p-10">
           <div class="grid gap-8 lg:grid-cols-12">
             <div class="lg:col-span-7">
-              <p class="font-mono text-xs uppercase tracking-[0.2em] text-indigo-300">{{ content.download.eyebrow }}</p>
-              <h2 class="mt-2 text-3xl font-bold tracking-tight text-white">{{ content.download.title }}</h2>
-              <p class="mt-2 text-sm text-zinc-400">{{ content.download.desc }}</p>
+              <p class="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-[#8f6e2d]">{{ content.download.eyebrow }}</p>
+              <h2 class="mt-2 text-3xl font-bold tracking-tight text-[#1c1917]">{{ content.download.title }}</h2>
+              <p class="mt-2 text-sm text-[#57534e]">{{ content.download.desc }}</p>
 
               <!-- Honest Status Notice -->
               <div
                 class="mt-5 rounded-xl border px-4 py-3 text-xs leading-relaxed"
                 :class="versionInfo.hasCloudBinary
-                  ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
-                  : 'border-amber-400/25 bg-amber-500/10 text-amber-200'"
+                  ? 'border-emerald-600/25 bg-emerald-50 text-emerald-900'
+                  : 'border-[#b8934a]/35 bg-[#f7eed9] text-[#6d5320]'"
               >
                 {{ versionInfo.hasCloudBinary ? content.download.statusReady : content.download.statusPending }}
               </div>
@@ -759,12 +759,12 @@ onMounted(async () => {
                   :href="versionInfo.hasCloudBinary ? versionInfo.downloadUrl : RELEASES_URL"
                   :target="versionInfo.hasCloudBinary ? undefined : '_blank'"
                   rel="noopener noreferrer"
-                  class="inline-flex h-11 items-center gap-2 rounded-xl bg-zinc-100 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-white"
+                  class="inline-flex h-11 items-center gap-2 rounded-xl border border-[#8f6e2d]/20 bg-gradient-to-br from-[#c7a257] to-[#a9833a] px-5 text-sm font-semibold text-[#fffdf8] shadow-md shadow-[#b8934a]/25 transition hover:from-[#b8934a] hover:to-[#96722d]"
                 >
                   <span>{{ content.download.setupBtn }}</span>
                   <span
                     v-if="!versionInfo.hasCloudBinary"
-                    class="rounded bg-zinc-900/15 px-1.5 py-0.5 font-mono text-[10px] text-zinc-800"
+                    class="rounded bg-white/25 px-1.5 py-0.5 font-mono text-[10px] text-[#fffdf8]"
                   >
                     {{ content.download.pendingBadge }}
                   </span>
@@ -774,7 +774,7 @@ onMounted(async () => {
                   :href="versionInfo.hasCloudBinary ? versionInfo.portableUrl : RELEASES_URL"
                   :target="versionInfo.hasCloudBinary ? undefined : '_blank'"
                   rel="noopener noreferrer"
-                  class="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 text-sm font-medium text-zinc-100 transition hover:bg-white/[0.08]"
+                  class="inline-flex h-11 items-center gap-2 rounded-xl border border-[#b8934a]/30 bg-white px-5 text-sm font-medium text-[#1c1917] shadow-sm transition hover:border-[#b8934a]/55 hover:bg-[#f6f1e6]"
                 >
                   {{ content.download.portableBtn }}
                 </a>
@@ -783,40 +783,40 @@ onMounted(async () => {
                   :href="RELEASES_URL"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-indigo-300 transition hover:text-indigo-200"
+                  class="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-[#8f6e2d] transition hover:text-[#6d5320]"
                 >
                   {{ content.download.githubBtn }} ↗
                 </a>
               </div>
 
-              <p class="mt-4 text-xs text-zinc-500">
+              <p class="mt-4 text-xs text-[#78716c]">
                 {{ content.download.requirements }} · {{ content.download.releaseDateLabel }}:
-                <span class="font-mono text-zinc-400">{{ versionInfo.releaseDate }}</span>
+                <span class="font-mono text-[#57534e]">{{ versionInfo.releaseDate }}</span>
               </p>
             </div>
 
             <div class="lg:col-span-5">
-              <div class="rounded-2xl border border-white/[0.08] bg-black/35 p-5">
-                <div class="text-xs font-semibold text-zinc-200">{{ content.download.changelogTitle }}</div>
-                <ul class="mt-3 space-y-2 text-xs text-zinc-400">
+              <div class="rounded-2xl border border-[#b8934a]/25 bg-[#fdfbf7] p-5">
+                <div class="text-xs font-semibold text-[#1c1917]">{{ content.download.changelogTitle }}</div>
+                <ul class="mt-3 space-y-2 text-xs text-[#57534e]">
                   <li v-for="line in versionInfo.changelog" :key="line" class="flex items-start gap-2">
-                    <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-indigo-400"></span>
+                    <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#b8934a]"></span>
                     <span>{{ line }}</span>
                   </li>
                 </ul>
 
-                <div class="mt-5 border-t border-white/[0.07] pt-4">
+                <div class="mt-5 border-t border-[#b8934a]/20 pt-4">
                   <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-zinc-200">{{ content.download.buildTitle }}</span>
+                    <span class="text-xs font-semibold text-[#1c1917]">{{ content.download.buildTitle }}</span>
                     <button
                       type="button"
-                      class="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-300 hover:bg-white/[0.09]"
+                      class="rounded-md border border-[#b8934a]/30 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-[#8f6e2d] hover:bg-[#f5ecd7]"
                       @click="copyBuildCommand"
                     >
                       {{ copiedCmd ? content.download.copied : content.download.copy }}
                     </button>
                   </div>
-                  <pre class="mt-2 overflow-x-auto rounded-lg bg-[#09090b] p-3 font-mono text-[11px] leading-relaxed text-zinc-300"><code>git clone https://github.com/dengruixin888/AiWriter.git
+                  <pre class="mt-2 overflow-x-auto rounded-lg border border-[#b8934a]/20 bg-[#f6f1e6] p-3 font-mono text-[11px] leading-relaxed text-[#3f3b37]"><code>git clone https://github.com/dengruixin888/AiWriter.git
 cd AiWriter/client &amp;&amp; npm install &amp;&amp; npm run tauri:build</code></pre>
                 </div>
               </div>
@@ -827,17 +827,17 @@ cd AiWriter/client &amp;&amp; npm install &amp;&amp; npm run tauri:build</code><
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 border-t border-white/[0.07] bg-[#09090b]">
+    <footer class="relative z-10 border-t border-[#b8934a]/20 bg-white/60">
       <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:flex-row sm:items-start sm:justify-between sm:px-6">
         <div class="max-w-sm">
           <div class="flex items-center gap-2">
             <img src="/logo.svg" alt="AiWriter" class="h-6 w-6 object-contain" />
-            <span class="text-sm font-semibold text-white">AiWriter</span>
+            <span class="text-sm font-semibold text-[#1c1917]">AiWriter</span>
           </div>
-          <p class="mt-3 text-xs leading-relaxed text-zinc-500">{{ content.footer.tagline }}</p>
-          <p class="mt-4 text-xs text-zinc-400">
+          <p class="mt-3 text-xs leading-relaxed text-[#78716c]">{{ content.footer.tagline }}</p>
+          <p class="mt-4 text-xs text-[#57534e]">
             {{ content.footer.authorLine }} ·
-            <a :href="PROFILE_URL" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:underline">
+            <a :href="PROFILE_URL" target="_blank" rel="noopener noreferrer" class="font-medium text-[#8f6e2d] hover:underline">
               profile.aixoai.com
             </a>
           </p>
@@ -845,21 +845,21 @@ cd AiWriter/client &amp;&amp; npm install &amp;&amp; npm run tauri:build</code><
 
         <div class="flex gap-12 text-xs">
           <div class="space-y-2.5">
-            <div class="font-semibold text-zinc-300">{{ content.footer.colProduct }}</div>
-            <ul class="space-y-2 text-zinc-500">
-              <li><router-link to="/login" class="hover:text-zinc-200">{{ content.nav.login }}</router-link></li>
-              <li><router-link to="/register" class="hover:text-zinc-200">{{ content.nav.register }}</router-link></li>
-              <li><router-link to="/purchase" class="hover:text-zinc-200">{{ content.footer.purchaseLink }}</router-link></li>
-              <li><router-link to="/admin" class="hover:text-zinc-200">{{ content.footer.adminLink }}</router-link></li>
+            <div class="font-semibold text-[#1c1917]">{{ content.footer.colProduct }}</div>
+            <ul class="space-y-2 text-[#78716c]">
+              <li><router-link to="/login" class="hover:text-[#8f6e2d]">{{ content.nav.login }}</router-link></li>
+              <li><router-link to="/register" class="hover:text-[#8f6e2d]">{{ content.nav.register }}</router-link></li>
+              <li><router-link to="/purchase" class="hover:text-[#8f6e2d]">{{ content.footer.purchaseLink }}</router-link></li>
+              <li><router-link to="/admin" class="hover:text-[#8f6e2d]">{{ content.footer.adminLink }}</router-link></li>
             </ul>
           </div>
           <div class="space-y-2.5">
-            <div class="font-semibold text-zinc-300">{{ content.footer.colEcosystem }}</div>
-            <ul class="space-y-2 text-zinc-500">
-              <li><a :href="GITHUB_URL" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-200">GitHub</a></li>
-              <li><a :href="RELEASES_URL" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-200">Releases</a></li>
+            <div class="font-semibold text-[#1c1917]">{{ content.footer.colEcosystem }}</div>
+            <ul class="space-y-2 text-[#78716c]">
+              <li><a :href="GITHUB_URL" target="_blank" rel="noopener noreferrer" class="hover:text-[#8f6e2d]">GitHub</a></li>
+              <li><a :href="RELEASES_URL" target="_blank" rel="noopener noreferrer" class="hover:text-[#8f6e2d]">Releases</a></li>
               <li>
-                <a :href="PROFILE_URL" target="_blank" rel="noopener noreferrer" class="hover:text-zinc-200">
+                <a :href="PROFILE_URL" target="_blank" rel="noopener noreferrer" class="hover:text-[#8f6e2d]">
                   {{ content.footer.visitProfile }}
                 </a>
               </li>
@@ -874,8 +874,8 @@ cd AiWriter/client &amp;&amp; npm install &amp;&amp; npm run tauri:build</code><
 <style scoped>
 .bg-grid-pattern {
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.5) 1px, transparent 1px);
+    linear-gradient(rgba(184, 147, 74, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(184, 147, 74, 0.08) 1px, transparent 1px);
   background-size: 56px 56px;
 }
 </style>
