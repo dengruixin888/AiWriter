@@ -65,7 +65,7 @@ aiwriter:
   billing:
     enabled: ${AIWRITER_BILLING_ENABLED:false}
     checkout-url: ${AIWRITER_BILLING_CHECKOUT_URL:}
-    public-url: ${AIWRITER_PAYMENT_PUBLIC_URL:https://writer.aixoai.com}
+    public-url: ${AIWRITER_PAYMENT_PUBLIC_URL:https://aiwriter.aixoai.com}
     reconcile-ms: ${AIWRITER_PAYMENT_RECONCILE_MS:60000}
   agent:
     max-active-runs-per-user-project: ${AIWRITER_AGENT_MAX_ACTIVE_RUNS_PER_USER_PROJECT:10}

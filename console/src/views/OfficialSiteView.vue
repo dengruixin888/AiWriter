@@ -37,8 +37,8 @@ const versionInfo = ref<Required<Pick<AppVersionPayload, 'latestVersion' | 'rele
     '长篇小说本地离线写作与 SHA-256 ZIP 备份',
     '支持客户端自动检测版本与一键升级',
   ],
-  downloadUrl: 'https://writer.aixoai.com/download/AiWriter_latest_setup.exe',
-  portableUrl: 'https://writer.aixoai.com/download/AiWriter_latest.exe',
+  downloadUrl: 'https://aiwriter.aixoai.com/download/AiWriter_latest_setup.exe',
+  portableUrl: 'https://aiwriter.aixoai.com/download/AiWriter_latest.exe',
   loadedFromApi: false,
   hasCloudBinary: false,
 })
@@ -326,7 +326,7 @@ const previewContent = computed(() => {
 
 const checkCloudBinaryExists = async (url: string): Promise<boolean> => {
   try {
-    if (!url.startsWith('https://writer.aixoai.com/download/') && !url.startsWith('/download/')) {
+    if (!url.startsWith('https://aiwriter.aixoai.com/download/') && !url.startsWith('/download/')) {
       return false
     }
     const res = await fetch(url, { method: 'HEAD' })
@@ -344,10 +344,10 @@ onMounted(async () => {
       const data = (await res.json()) as AppVersionPayload
       const resolvedSetup = data.downloadUrl && !data.downloadUrl.includes('aixora.store')
         ? data.downloadUrl
-        : 'https://writer.aixoai.com/download/AiWriter_latest_setup.exe'
+        : 'https://aiwriter.aixoai.com/download/AiWriter_latest_setup.exe'
       const resolvedPortable = data.portableUrl && !data.portableUrl.includes('aixora.store')
         ? data.portableUrl
-        : 'https://writer.aixoai.com/download/AiWriter_latest.exe'
+        : 'https://aiwriter.aixoai.com/download/AiWriter_latest.exe'
       const exists = await checkCloudBinaryExists(resolvedSetup)
 
       versionInfo.value = {

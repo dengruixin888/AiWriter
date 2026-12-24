@@ -1,10 +1,10 @@
-# writer.aixoai.com 部署记录
+# aiwriter.aixoai.com 部署记录
 
 2026 年 12 月 16 日后台重构版本已发布，当前站点根目录为 `/data/aiwriter/releases/20261216-console`。新版后台源码、验证结果、缓存策略及回退路径见 [后台重构发布记录](console-redesign-20261216.md)。以下保留初次部署记录。
 
-2026 年 12 月 16 日通过 MCP cloudssh 完成美国帷云服务器部署和公网验收。保存的服务器编号为 9，名称为帷云-美国，公网地址为 50.2.59.47。正式域名为 `writer.aixoai.com`，Cloudflare 代理保持开启。
+2026 年 12 月 16 日通过 MCP cloudssh 完成美国帷云服务器部署和公网验收。保存的服务器编号为 9，名称为帷云-美国，公网地址为 50.2.59.47。正式域名为 `aiwriter.aixoai.com`，Cloudflare 代理保持开启。
 
-已将 Caddy 的站点域名由 `writer.aixora.com` 修正为 `writer.aixoai.com`。候选配置通过 Caddy 校验后，备份原文件，原位写入并平滑重载。Let’s Encrypt 证书签发成功，公网 HTTPS 与直接连接源站的 HTTPS 都通过可信证书校验，HTTP 请求返回 301 并跳转 HTTPS。
+已将 Caddy 的站点域名由 `writer.aixora.com` 修正为 `aiwriter.aixoai.com`。候选配置通过 Caddy 校验后，备份原文件，原位写入并平滑重载。Let’s Encrypt 证书签发成功，公网 HTTPS 与直接连接源站的 HTTPS 都通过可信证书校验，HTTP 请求返回 301 并跳转 HTTPS。
 
 API 和健康检查分别由独立的 `handle` 处理，页面回退位于兜底 `handle` 中。前端文件已从容器可写层复制至 Caddy 的持久化卷 `caddy_data`，站点根目录为 `/data/aiwriter/releases/20261215`。重新创建 Caddy 时沿用该卷。保留宿主机发布目录可重新复制静态资源。
 

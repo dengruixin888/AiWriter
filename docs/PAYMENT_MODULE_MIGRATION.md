@@ -23,7 +23,7 @@
 | 环境变量 | 用途 | 默认值 |
 | --- | --- | --- |
 | `AIWRITER_BILLING_ENABLED` | 允许开放新支付订单 | `false` |
-| `AIWRITER_PAYMENT_PUBLIC_URL` | 对外回调与支付返回地址的站点根地址 | `https://writer.aixoai.com` |
+| `AIWRITER_PAYMENT_PUBLIC_URL` | 对外回调与支付返回地址的站点根地址 | `https://aiwriter.aixoai.com` |
 | `AIWRITER_PAYMENT_RECONCILE_MS` | 后台查单间隔，毫秒 | `60000` |
 | `AIWRITER_ENCRYPTION_KEY` | 既有服务端配置加密主密钥 | 生产环境须沿用已配置的值 |
 

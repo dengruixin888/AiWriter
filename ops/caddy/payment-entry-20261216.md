@@ -14,7 +14,7 @@
 | 后台会员与积分 | 打开支付管理 | 从 `/admin/billing` 链接到独立管理页面 |
 | 写作端设置的账号页与手机账号页 | 会员与积分、我的订单 | 新标签页访问正式账号网站，URL 不携带令牌，沿用网站登录 |
 
-正式域名为 `writer.aixoai.com`。简单模式沿用既有导航隐藏行为。写作端本地免费版及 `?backend=0` 不显示网站支付入口。
+正式域名为 `aiwriter.aixoai.com`。简单模式沿用既有导航隐藏行为。写作端本地免费版及 `?backend=0` 不显示网站支付入口。
 
 账号网站与后端已经上线。写作端已完成源码、联网构建和桌面浏览器视觉检查，产物位于 `client/web-connected`。本轮未重新打包或分发桌面 EXE，已安装客户端尚未获得这些入口。手机账号入口由自动化测试覆盖，本轮没有单独进行手机浏览器视觉验收。
 
@@ -35,7 +35,7 @@
 | 旧网站目录 | `/data/aiwriter/releases/20261216-console` |
 | 数据库 | Flyway V45 成功，`payment_settings.enabled=false` |
 | 后端支付环境变量 | `AIWRITER_BILLING_ENABLED=false` |
-| 支付回调站点根地址 | `https://writer.aixoai.com` |
+| 支付回调站点根地址 | `https://aiwriter.aixoai.com` |
 
 生产数据库、Redis、JWT、加密主密钥、管理员密码及现有数据卷沿用既有配置。只重建后端容器，PostgreSQL、Redis 与其他站点未重新部署。Caddy 只替换 writer 的根目录，保留配置文件 inode，校验后 reload。
 

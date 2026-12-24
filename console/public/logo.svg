@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
   <title id="title">AiWriter</title>
-  <desc id="desc">A writing page and pencil on a copper background.</desc>
-  <rect x="3" y="3" width="58" height="58" rx="15" fill="#b75b35"/>
-  <rect x="3.5" y="3.5" width="57" height="57" rx="14.5" fill="none" stroke="#cf946d"/>
-  <path d="M34 16H19a4 4 0 0 0-4 4v25a4 4 0 0 0 4 4h25a4 4 0 0 0 4-4V30" fill="none" stroke="#fffefa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m28 34 17-17a3.5 3.5 0 0 1 5 5L33 39l-7 2zM42 20l5 5" fill="none" stroke="#fffefa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <desc id="desc">A minimalist folded-page white W monogram with a warm copper accent dot on a graphite squircle.</desc>
+  <defs>
+    <linearGradient id="aw-graphite-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#27272A"/>
+      <stop offset="100%" stop-color="#111113"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#aw-graphite-bg)"/>
+  <rect x="7" y="7" width="114" height="114" rx="27" fill="none" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="2"/>
+  <path d="M26 42 L44 88 L64 52 L84 88 L102 42" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="64" cy="30" r="7" fill="#D96B43"/>
 </svg>

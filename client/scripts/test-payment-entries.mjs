@@ -51,8 +51,8 @@ function verifyLinks(account) {
   assert.equal(account.querySelectorAll(marker).length, 1);
   const links = [...account.querySelectorAll(marker + " a")];
   assert.deepEqual(links.map(link => [link.textContent, link.href]), [
-    ["会员与积分", "https://writer.aixoai.com/purchase"],
-    ["我的订单", "https://writer.aixoai.com/orders"]
+    ["会员与积分", "https://aiwriter.aixoai.com/purchase"],
+    ["我的订单", "https://aiwriter.aixoai.com/orders"]
   ]);
   for (const link of links) {
     assert.equal(link.target, "_blank");

@@ -12,7 +12,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
   // bridge by default. Pass ?backend=0 only for the static mock preview.
   if (params.get("backend") === "0") return;
 
-  var DEFAULT_API = "https://writer.aixoai.com";
+  var DEFAULT_API = "https://aiwriter.aixoai.com";
   var configuredAPI = params.get("api") || localStorage.getItem("aiwriter.backendUrl") || DEFAULT_API;
   var API = String(configuredAPI).replace(/\/$/, "");
   var TOKEN = "aiwriter.accessToken";
@@ -370,7 +370,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
           var link = document.createElement("a");
           link.className = "set-btn";
           link.textContent = entry[0];
-          link.href = "https://writer.aixoai.com" + entry[1];
+          link.href = "https://aiwriter.aixoai.com" + entry[1];
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           link.style.cssText = "display:inline-flex;align-items:center;justify-content:center;text-decoration:none";
@@ -3969,7 +3969,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
         actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
 
         var dlBtn = document.createElement("a");
-        dlBtn.href = res.downloadUrl || "https://writer.aixoai.com/download/AiWriter_latest_setup.exe";
+        dlBtn.href = res.downloadUrl || "https://aiwriter.aixoai.com/download/AiWriter_latest_setup.exe";
         dlBtn.target = "_blank";
         dlBtn.textContent = "立即下载更新";
         dlBtn.style.cssText = "background:#0284c7;color:#fff;padding:6px 14px;border-radius:6px;text-decoration:none;font-weight:500;font-size:12px;display:inline-block;";

@@ -18,10 +18,10 @@ public class AppVersionController {
     @Value("${aiwriter.app.min-supported-version:2.0.0}")
     private String minSupportedVersion;
 
-    @Value("${aiwriter.app.download-url:https://writer.aixoai.com/download/AiWriter_latest_setup.exe}")
+    @Value("${aiwriter.app.download-url:https://aiwriter.aixoai.com/download/AiWriter_latest_setup.exe}")
     private String downloadUrl;
 
-    @Value("${aiwriter.app.portable-url:https://writer.aixoai.com/download/AiWriter_latest.exe}")
+    @Value("${aiwriter.app.portable-url:https://aiwriter.aixoai.com/download/AiWriter_latest.exe}")
     private String portableUrl;
 
     @GetMapping("/version")

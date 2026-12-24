@@ -31,7 +31,7 @@ public class PaymentProviderService {
     public PaymentProviderService(JdbcTemplate db,SecretCryptoService crypto,ObjectMapper mapper,
                                   List<PaymentGateway> gateways,PlatformTransactionManager manager,
                                   @Value("${aiwriter.billing.enabled:false}") boolean environmentEnabled,
-                                  @Value("${aiwriter.billing.public-url:https://writer.aixoai.com}") String publicUrl) {
+                                  @Value("${aiwriter.billing.public-url:https://aiwriter.aixoai.com}") String publicUrl) {
         this.db=db; this.crypto=crypto; this.mapper=mapper; this.environmentEnabled=environmentEnabled;
         this.publicUrl=publicUrl.replaceAll("/+$",""); this.tx=new TransactionTemplate(manager);
         gateways.forEach(gateway->this.gateways.put(gateway.key(),gateway));

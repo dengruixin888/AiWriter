@@ -20,7 +20,7 @@
 E:\AiWriter\                        # 唯一主工作目录
 ├── AGENTS.md                       # 本文件
 ├── index.html                      # 写作端前端入口模板（经 client/scripts/local-web.mjs 组装）
-├── frontend-bridge.js              # 前端与 Tauri / 云端后端通信桥接（DEFAULT_API = https://writer.aixoai.com）
+├── frontend-bridge.js              # 前端与 Tauri / 云端后端通信桥接（DEFAULT_API = https://aiwriter.aixoai.com）
 ├── parameter-controls.{js,css}     # 模型参数选择面板（macOS Grouped Sheet 样式）
 ├── mode-controls.{js,css}          # 对话模式控制组件
 ├── prompt-plaza.{js,css}           # 角色广场（原提示词广场）浮层组件
@@ -95,7 +95,7 @@ pnpm run build             # 含 check:i18n + vue-tsc + vite build
 | 项目 | 当前生产环境（唯一推荐） |
 | :--- | :--- |
 | **MCP cloudssh 服务器** | **ID `9`（帷云-美国，Debian，`50.2.59.47`）** |
-| **正式域名** | `https://writer.aixoai.com`（管理端：`/admin/`，API：`/api/v1/*`） |
+| **正式域名** | `https://aiwriter.aixoai.com`（管理端：`/admin/`，API：`/api/v1/*`） |
 | **网关** | Caddy（配置：`/opt/caddy/Caddyfile`），反代后端 `127.0.0.1:18081` |
 | **后端 Compose 目录** | `/opt/aiwriter/releases/20261215/source`（文件：`docker-compose.server.yml`，环境：`.env.prod`，项目名：`source`） |
 | **最新镜像覆盖文件** | `/opt/aiwriter/releases/20261224-update/deployment.override.yml`（镜像：`aiwriter-backend:20261224-update`） |
@@ -138,9 +138,9 @@ git push origin main
    ```
 4. 验证健康检查与公开目录接口：
    ```bash
-   curl -s https://writer.aixoai.com/actuator/health
-   curl -s -o /dev/null -w '%{http_code}\n' https://writer.aixoai.com/api/v1/skill-plaza/home
-   curl -s -o /dev/null -w '%{http_code}\n' https://writer.aixoai.com/api/v1/prompts
+   curl -s https://aiwriter.aixoai.com/actuator/health
+   curl -s -o /dev/null -w '%{http_code}\n' https://aiwriter.aixoai.com/api/v1/skill-plaza/home
+   curl -s -o /dev/null -w '%{http_code}\n' https://aiwriter.aixoai.com/api/v1/prompts
    ```
 
 ### 3. 云端管理端/官网部署

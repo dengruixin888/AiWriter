@@ -1,6 +1,6 @@
 # WriterX (AiWriter) 海外生产环境部署与运维手册
 
-当前生产部署于 2026 年 12 月 16 日完成，使用 MCP cloudssh 保存的服务器 9（帷云-美国，50.2.59.47），域名为 `writer.aixoai.com`。后端源码位于 `/opt/aiwriter/releases/20261215/source`，使用该目录的 `docker-compose.server.yml` 和 `.env.prod`，项目名为 `source`。已有 Caddy 负责 HTTPS，后端绑定 `127.0.0.1:18081`。新版后台源码位于 `/opt/aiwriter/releases/20261216-console/source/admin-console`，前端位于 `caddy_data` 卷的 `/data/aiwriter/releases/20261216-console`。支付保持关闭，SMTP 尚未配置。所有者管理员登录账号为 `admin@aixoai.com`，已验证登录和管理权限。初次配置见 [域名部署记录](../ops/caddy/writer-domain-fix.md)，当前后台的备份、缓存配置及验收见 [后台重构发布记录](../ops/caddy/console-redesign-20261216.md)。下文提供通用部署示例。
+当前生产部署于 2026 年 12 月 16 日完成，使用 MCP cloudssh 保存的服务器 9（帷云-美国，50.2.59.47），域名为 `aiwriter.aixoai.com`。后端源码位于 `/opt/aiwriter/releases/20261215/source`，使用该目录的 `docker-compose.server.yml` 和 `.env.prod`，项目名为 `source`。已有 Caddy 负责 HTTPS，后端绑定 `127.0.0.1:18081`。新版后台源码位于 `/opt/aiwriter/releases/20261216-console/source/admin-console`，前端位于 `caddy_data` 卷的 `/data/aiwriter/releases/20261216-console`。支付保持关闭，SMTP 尚未配置。所有者管理员登录账号为 `admin@aixoai.com`，已验证登录和管理权限。初次配置见 [域名部署记录](../ops/caddy/writer-domain-fix.md)，当前后台的备份、缓存配置及验收见 [后台重构发布记录](../ops/caddy/console-redesign-20261216.md)。下文提供通用部署示例。
 
 本手册专门面向海外云主机（如 AWS EC2、DigitalOcean Droplet、Hetzner、阿里云国际站等）提供标准化部署流程。
 
