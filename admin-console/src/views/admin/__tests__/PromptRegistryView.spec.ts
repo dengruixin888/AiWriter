@@ -74,7 +74,7 @@ describe('PromptRegistryView', () => {
 
   it('loads the prompt list and keeps list context in the URL while opening a detail', async () => {
     const { wrapper, router } = await mountView('/admin/prompts?q=scene&status=draft&page=2&pageSize=10')
-    expect(wrapper.find('h1').text()).toBe('提示词广场')
+    expect(wrapper.find('h1').text()).toBe('角色分发')
     expect(wrapper.text()).not.toContain('Skill')
     expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'scene', status: 'draft', page: 2, pageSize: 10 }))
 

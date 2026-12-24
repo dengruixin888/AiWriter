@@ -41,7 +41,7 @@ describe('SkillsRegistryView', () => {
 
   it('loads the list and keeps list context in the URL while opening a detail', async () => {
     const { wrapper, router } = await mountView('/admin/plugins?q=hook&status=draft&page=2&pageSize=10')
-    expect(wrapper.find('h1').text()).toBe('技能广场')
+    expect(wrapper.find('h1').text()).toBe('技能分发')
     expect(wrapper.text()).not.toContain('提示词')
     expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'hook', status: 'draft', page: 2, pageSize: 10 }))
     await wrapper.findAll('button').find((button) => button.text() === '管理')!.trigger('click')

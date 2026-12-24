@@ -475,7 +475,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
 
     body.innerHTML =
       '<aside class="plaza-nav">' +
-        '<div class="plaza-nav__group">' +
+        '<div class="plaza-nav__group" style="display:none">' +
           '<div class="plaza-nav__caption">我的分类</div>' +
           '<div id="prompt-local-nav-list"></div>' +
         '</div>' +
@@ -489,7 +489,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
       '</aside>' +
       '<main class="plaza-main">' +
         '<div class="plaza-intro" id="prompt-plaza-intro">' +
-          '<div class="plaza-intro__title">三句话看懂提示词广场</div>' +
+          '<div class="plaza-intro__title">三句话看懂角色广场</div>' +
           '<ol class="plaza-intro__list">' +
             '<li>「我的」汇总了你已安装和自定义的提示词，在写作普通对话中可一键选用。</li>' +
             '<li>前往「在线广场」可下载云端精选、高热度的写作方法与质检提示词。</li>' +
@@ -758,7 +758,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
             '<button type="button" class="hub-sort" data-sort="fresh">最新</button>' +
             '<button type="button" class="hub-sort" data-sort="all">全部</button>' +
           '</div>' +
-          '<select class="plaza-select" id="prompt-online-category-select">' +
+          '<select class="plaza-select" id="prompt-online-category-select" style="display:none">' +
             '<option value="all">全部类型</option>' +
             '<option value="plot">剧情推进</option>' +
             '<option value="scene">场景润色</option>' +
@@ -771,7 +771,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
           '<span style="font-size:12px;color:var(--c-text-muted);margin-left:auto;" id="prompt-online-count"></span>' +
         '</div>' +
         '<div class="hub-list" id="prompt-online-list">' +
-          '<div class="plaza-grid__empty">正在从云端读取已发布的提示词广场目录…</div>' +
+          '<div class="plaza-grid__empty">正在从云端读取已发布的角色广场目录…</div>' +
         '</div>' +
       '</div>';
 
@@ -1104,6 +1104,9 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
 
   function openPlaza() {
     setupDOM();
+    if (rootOverlay && !document.body.contains(rootOverlay)) {
+      document.body.appendChild(rootOverlay);
+    }
     returnFocus = document.activeElement;
     rootOverlay.hidden = false;
     switchTab("local");
@@ -1113,8 +1116,8 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PROMPT_
     if (rootOverlay) rootOverlay.hidden = true;
     closeDetail();
     if (editModalLayer) editModalLayer.hidden = true;
-    if (returnFocus && typeof returnFocus.focus === "function") {
-      returnFocus.focus();
+    if (returnFocus && document.contains(returnFocus) && typeof returnFocus.focus === "function") {
+      try { returnFocus.focus(); } catch (_) {}
     }
     returnFocus = null;
   }

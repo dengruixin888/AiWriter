@@ -5,7 +5,7 @@
       <header class="registry-heading flex flex-wrap items-start justify-between gap-4">
         <div>
           <p class="registry-eyebrow">RESOURCE LIBRARY / 创作资源</p>
-          <h1 class="text-2xl font-bold text-gray-900 dark:text-white">技能广场</h1>
+          <h1 class="text-2xl font-bold text-gray-900 dark:text-white">技能分发</h1>
           <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">管理共享写作技能的版本、发布、归档与恢复</p>
         </div>
         <div class="registry-actions">

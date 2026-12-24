@@ -18,13 +18,6 @@ import {
   saveCheckpoint,
 } from "../src/planner.ts";
 import {
-  chunkDocument,
-  lexicalRankChunks,
-  cosineSimilarity,
-  reciprocalRankFusion,
-  searchWorldview,
-} from "../src/rag-worldview.ts";
-import {
   validateProjectPath,
   detectPromptInjection,
   buildLayeredMessages,
@@ -157,26 +150,6 @@ assert.equal(testPlan.steps[0].status, "COMPLETED");
 testPlan = saveCheckpoint(testPlan, { rounds: 1, tokensUsed: 1200, tokenBudget: 80000 });
 assert.equal(testPlan.checkpoint?.rounds, 1);
 assert.equal(testPlan.checkpoint?.tokensUsed, 1200);
-
-// --- New Feature Suite 3: RAG 世界观检索系统 (Lexical + Vector RRF + Graph) ---
-const docChunks = chunkDocument("设定/修仙境界.md", 1, "金丹期为修仙者第一大关。渡劫者需受三道天劫神雷。金丹分九品，以九品为至尊。", { chunkSize: 25, overlap: 5 });
-assert.ok(docChunks.length >= 2);
-
-const lexicalResults = lexicalRankChunks(docChunks, "天劫 金丹");
-assert.ok(lexicalResults[0].score > 0);
-
-const sim = cosineSimilarity([1, 0, 0], [1, 0, 0]);
-assert.equal(Math.round(sim), 1);
-const simOrthogonal = cosineSimilarity([1, 0], [0, 1]);
-assert.equal(Math.round(simOrthogonal), 0);
-
-const fullWorldSearch = searchWorldview({
-  query: "林澈 金丹 黑刃",
-  documents: [{ path: "设定/修仙境界.md", revision: 1, content: "金丹期修士林澈手持黑刃战胜天劫。" }],
-  graphRecords: graph.map((item) => ({ ...item, status: "CONFIRMED" })),
-});
-assert.ok(fullWorldSearch.chunks.length > 0);
-assert.ok(fullWorldSearch.graphEntities.length > 0 || fullWorldSearch.graphFacts.length > 0);
 
 // --- New Feature Suite 4: 安全加固与策略网关 (Security Policy & Threat Defense) ---
 assert.equal(validateProjectPath("正文/第一章.md").valid, true);

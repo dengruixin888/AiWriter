@@ -2739,7 +2739,6 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("BRIDGE_
   window.openSecuritySettingsModal = openSecuritySettingsModal;
 
   window.addEventListener("aiwriter:open-agent-plan", function (e) { openPlanModal(e && e.detail); });
-  window.addEventListener("aiwriter:open-security-settings", function () { openSecuritySettingsModal(); });
 
   window.openAgentConsole = function () {};
   window.closeAgentConsole = function () {};

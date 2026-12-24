@@ -20,12 +20,12 @@ public class PromptPlazaController {
     }
 
     @GetMapping
-    public List<PromptRegistryService.PromptSummary> list(@RequestAttribute UUID userId) {
+    public List<PromptRegistryService.PromptSummary> list(@RequestAttribute(required = false) UUID userId) {
         return prompts.listPublishedPrompts();
     }
 
     @GetMapping("/{promptKey}")
-    public PromptRegistryService.LoadedPrompt load(@RequestAttribute UUID userId, @PathVariable String promptKey) {
+    public PromptRegistryService.LoadedPrompt load(@RequestAttribute(required = false) UUID userId, @PathVariable String promptKey) {
         return prompts.loadPublishedPrompt(promptKey);
     }
 }

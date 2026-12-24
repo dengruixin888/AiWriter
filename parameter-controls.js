@@ -252,6 +252,12 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PARAM_C
     });
   }
 
+  var expandedRows = {
+    frequencyPenalty: false,
+    presencePenalty: false,
+    maxLength: false
+  };
+
   function ensurePopover() {
     if (popover) return popover;
 
@@ -260,207 +266,189 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PARAM_C
     popover.className = "aiwriter-parameter-popover";
     popover.hidden = true;
     popover.setAttribute("role", "dialog");
-    popover.setAttribute("aria-label", "模型生成参数配置");
+    popover.setAttribute("aria-label", "参数选择");
     popover.setAttribute("tabindex", "-1");
 
-    // Header
-    var header = document.createElement("div");
-    header.className = "aiwriter-param-header";
+    // Group 1: 文风发散 (matches style #5 reference exactly)
+    var t1 = document.createElement("div");
+    t1.className = "s5-t";
+    t1.textContent = "文风发散";
+    var g1 = document.createElement("div");
+    g1.className = "s5-grp";
+    g1.append(
+      buildStyle5SliderRow(PARAM_FIELDS.find(function (f) { return f.key === "temperature"; })),
+      buildStyle5SliderRow(PARAM_FIELDS.find(function (f) { return f.key === "topP"; }))
+    );
 
-    var info = document.createElement("div");
-    info.className = "aiwriter-param-header__info";
-    var title = document.createElement("div");
-    title.className = "aiwriter-param-header__title";
-    title.textContent = "参数配置";
-    var desc = document.createElement("div");
-    desc.className = "aiwriter-param-header__desc";
-    desc.textContent = "按当前会话独立保存 · 未配置项使用服务商默认值";
-    info.append(title, desc);
+    // Group 2: 表达与长度 (matches style #5 reference exactly)
+    var t2 = document.createElement("div");
+    t2.className = "s5-t";
+    t2.textContent = "表达与长度";
+    var g2 = document.createElement("div");
+    g2.className = "s5-grp";
+    g2.append(
+      buildStyle5ExpandableSliderRow(PARAM_FIELDS.find(function (f) { return f.key === "frequencyPenalty"; })),
+      buildStyle5ExpandableSliderRow(PARAM_FIELDS.find(function (f) { return f.key === "presencePenalty"; })),
+      buildStyle5LengthRow(
+        PARAM_FIELDS.find(function (f) { return f.key === "maxLength"; }),
+        PARAM_FIELDS.find(function (f) { return f.key === "stopSequences"; })
+      )
+    );
 
-    var actions = document.createElement("div");
-    actions.className = "aiwriter-param-header__actions";
-
-    var resetAllBtn = document.createElement("button");
-    resetAllBtn.type = "button";
-    resetAllBtn.className = "aiwriter-param-btn-reset-all";
-    resetAllBtn.title = "清除所有已设置参数，恢复使用模型默认值";
-    resetAllBtn.append(createSvgIcon("reset", "12", "12"), document.createTextNode("恢复全部默认"));
-    resetAllBtn.addEventListener("click", function () {
-      if (modeChangesBlocked()) return;
-      saveParameters(getActiveSessionId(), {});
-    });
-
-    var closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "aiwriter-param-btn-close";
-    closeBtn.setAttribute("aria-label", "关闭参数面板");
-    closeBtn.appendChild(createSvgIcon("close", "14", "14"));
-    closeBtn.addEventListener("click", function () {
-      closePopover(true);
-    });
-
-    actions.append(resetAllBtn, closeBtn);
-    header.append(info, actions);
-
-    // Body
-    var body = document.createElement("div");
-    body.className = "aiwriter-param-body";
-
-    var groups = [
-      { id: "creative", title: "采样与创造力", fields: ["temperature", "topP"] },
-      { id: "output", title: "生成长度与停笔", fields: ["maxLength", "stopSequences"] },
-      { id: "penalty", title: "词汇与多样性", fields: ["frequencyPenalty", "presencePenalty"] }
-    ];
-
-    groups.forEach(function (grp) {
-      var grpEl = document.createElement("div");
-      grpEl.className = "aiwriter-param-group";
-      var grpTitle = document.createElement("div");
-      grpTitle.className = "aiwriter-param-group__title";
-      grpTitle.textContent = grp.title;
-      grpEl.appendChild(grpTitle);
-
-      grp.fields.forEach(function (key) {
-        var def = PARAM_FIELDS.find(function (f) { return f.key === key; });
-        if (!def) return;
-        var fieldEl = buildFieldElement(def);
-        grpEl.appendChild(fieldEl);
-      });
-
-      body.appendChild(grpEl);
-    });
-
-    // Footer
-    var footer = document.createElement("div");
-    footer.className = "aiwriter-param-footer";
-    var summary = document.createElement("div");
-    summary.className = "aiwriter-param-footer__summary";
-    var dot = document.createElement("span");
-    dot.className = "aiwriter-param-footer__dot";
-    var countText = document.createElement("span");
-    countText.id = "aiwriter-param-count-text";
-    countText.textContent = "使用模型默认设置";
-    summary.append(dot, countText);
-
-    var escHint = document.createElement("span");
-    escHint.textContent = "按 Esc 或点击外部关闭";
-    footer.append(summary, escHint);
-
-    popover.append(header, body, footer);
+    popover.append(t1, g1, t2, g2);
     popover.addEventListener("keydown", handlePopoverKeydown);
     document.body.appendChild(popover);
     return popover;
   }
 
-  function buildFieldElement(def) {
-    var field = document.createElement("div");
-    field.className = "aiwriter-param-field";
-    field.dataset.paramKey = def.key;
+  function buildStyle5SliderRow(def) {
+    var row = document.createElement("div");
+    row.className = "s5-li";
+    row.dataset.paramKey = def.key;
 
-    // Head
-    var head = document.createElement("div");
-    head.className = "aiwriter-param-field__head";
+    var top = document.createElement("div");
+    top.className = "s5-row";
 
-    var labels = document.createElement("div");
-    labels.className = "aiwriter-param-field__labels";
-    var nameSpan = document.createElement("span");
-    nameSpan.className = "aiwriter-param-field__name";
-    nameSpan.textContent = def.name;
-    var tagSpan = document.createElement("span");
-    tagSpan.className = "aiwriter-param-field__tag";
-    tagSpan.textContent = def.protocol;
-    labels.append(nameSpan, tagSpan);
+    var name = document.createElement("span");
+    name.className = "s5-name";
+    name.textContent = def.name;
 
-    var statusBox = document.createElement("div");
-    statusBox.className = "aiwriter-param-field__status";
-    var valText = document.createElement("span");
-    valText.className = "aiwriter-param-field__val-text is-default";
-    valText.textContent = def.defaultHint;
-
-    var resetBtn = document.createElement("button");
-    resetBtn.type = "button";
-    resetBtn.className = "aiwriter-param-btn-reset-field";
-    resetBtn.title = "恢复" + def.name + "为默认值";
-    resetBtn.textContent = "恢复默认";
-    resetBtn.addEventListener("click", function () {
+    var val = document.createElement("span");
+    val.className = "s5-val is-default";
+    val.title = "双击恢复默认";
+    val.textContent = "默认";
+    val.addEventListener("dblclick", function (event) {
+      event.stopPropagation();
       if (modeChangesBlocked()) return;
       var cur = loadParameters(getActiveSessionId());
       cur[def.key] = undefined;
       saveParameters(getActiveSessionId(), cur);
     });
 
-    statusBox.append(valText, resetBtn);
-    head.append(labels, statusBox);
+    top.append(name, val);
 
-    // Control
-    var ctrlWrap = document.createElement("div");
-    ctrlWrap.className = "aiwriter-param-field__control";
+    var slider = document.createElement("input");
+    slider.type = "range";
+    slider.className = "s5-slider";
+    slider.min = String(def.min);
+    slider.max = String(def.max);
+    slider.step = String(def.step);
+    slider.addEventListener("input", function () {
+      if (modeChangesBlocked()) return;
+      onFieldChange(def, slider.value);
+    });
 
-    if (def.type === "float") {
-      var slider = document.createElement("input");
-      slider.type = "range";
-      slider.className = "aiwriter-param-slider";
-      slider.min = String(def.min);
-      slider.max = String(def.max);
-      slider.step = String(def.step);
+    row.append(top, slider);
+    return row;
+  }
 
-      var numInput = document.createElement("input");
-      numInput.type = "number";
-      numInput.className = "aiwriter-param-input-num";
-      numInput.min = String(def.min);
-      numInput.max = String(def.max);
-      numInput.step = String(def.step);
-      numInput.placeholder = "默认";
+  function buildStyle5ExpandableSliderRow(def) {
+    var row = document.createElement("div");
+    row.className = "s5-li s5-li--expandable";
+    row.dataset.paramKey = def.key;
 
-      slider.addEventListener("input", function () {
-        if (modeChangesBlocked()) return;
-        numInput.value = slider.value;
-        onFieldChange(def, slider.value);
-      });
+    var top = document.createElement("button");
+    top.type = "button";
+    top.className = "s5-row s5-row--btn";
 
-      numInput.addEventListener("input", function () {
-        if (modeChangesBlocked()) return;
-        slider.value = numInput.value || ((def.min + def.max) / 2);
-        onFieldChange(def, numInput.value);
-      });
+    var name = document.createElement("span");
+    name.className = "s5-name";
+    name.textContent = def.name;
 
-      ctrlWrap.append(slider, numInput);
-    } else if (def.type === "int") {
-      var intInput = document.createElement("input");
-      intInput.type = "number";
-      intInput.className = "aiwriter-param-input-full";
-      intInput.min = String(def.min || 1);
-      intInput.max = String(def.max || 131072);
-      intInput.step = String(def.step || 64);
-      intInput.placeholder = "使用模型默认最大长度（正整数）";
+    var val = document.createElement("span");
+    val.className = "s5-val is-default";
+    val.textContent = "默认";
 
-      intInput.addEventListener("input", function () {
-        if (modeChangesBlocked()) return;
-        onFieldChange(def, intInput.value);
-      });
+    top.append(name, val);
 
-      ctrlWrap.append(intInput);
-    } else if (def.type === "lines") {
-      var textarea = document.createElement("textarea");
-      textarea.className = "aiwriter-param-textarea";
-      textarea.rows = 2;
-      textarea.placeholder = "每行一条暗号，空行自动忽略\n例如：\n[END]\n###";
+    var extra = document.createElement("div");
+    extra.className = "s5-extra";
+    extra.hidden = !expandedRows[def.key];
 
-      textarea.addEventListener("input", function () {
-        if (modeChangesBlocked()) return;
-        onFieldChange(def, textarea.value);
-      });
+    var slider = document.createElement("input");
+    slider.type = "range";
+    slider.className = "s5-slider";
+    slider.min = String(def.min);
+    slider.max = String(def.max);
+    slider.step = String(def.step);
+    slider.addEventListener("input", function () {
+      if (modeChangesBlocked()) return;
+      onFieldChange(def, slider.value);
+    });
+    extra.appendChild(slider);
 
-      ctrlWrap.append(textarea);
-    }
+    top.addEventListener("click", function () {
+      expandedRows[def.key] = !expandedRows[def.key];
+      extra.hidden = !expandedRows[def.key];
+      updatePopoverPosition();
+    });
+    val.addEventListener("dblclick", function (event) {
+      event.stopPropagation();
+      if (modeChangesBlocked()) return;
+      var cur = loadParameters(getActiveSessionId());
+      cur[def.key] = undefined;
+      saveParameters(getActiveSessionId(), cur);
+    });
 
-    // Hint
-    var hint = document.createElement("div");
-    hint.className = "aiwriter-param-field__hint";
-    hint.textContent = def.hint;
+    row.append(top, extra);
+    return row;
+  }
 
-    field.append(head, ctrlWrap, hint);
-    return field;
+  function buildStyle5LengthRow(maxDef, stopDef) {
+    var row = document.createElement("div");
+    row.className = "s5-li s5-li--expandable";
+    row.dataset.paramKey = maxDef.key;
+
+    var top = document.createElement("button");
+    top.type = "button";
+    top.className = "s5-row s5-row--btn";
+
+    var name = document.createElement("span");
+    name.className = "s5-name";
+    name.textContent = maxDef.name;
+
+    var val = document.createElement("span");
+    val.className = "s5-val is-default";
+    val.textContent = "默认 ›";
+
+    top.append(name, val);
+
+    var extra = document.createElement("div");
+    extra.className = "s5-extra s5-extra--inputs";
+    extra.hidden = !expandedRows.maxLength;
+
+    var intInput = document.createElement("input");
+    intInput.type = "number";
+    intInput.className = "s5-input";
+    intInput.min = String(maxDef.min || 1);
+    intInput.max = String(maxDef.max || 131072);
+    intInput.step = String(maxDef.step || 64);
+    intInput.placeholder = "输出长度（留空使用默认）";
+    intInput.addEventListener("input", function () {
+      if (modeChangesBlocked()) return;
+      onFieldChange(maxDef, intInput.value);
+    });
+
+    var stopInput = document.createElement("textarea");
+    stopInput.className = "s5-textarea";
+    stopInput.rows = 2;
+    stopInput.dataset.paramKey = stopDef.key;
+    stopInput.placeholder = "停笔暗号（可选，每行一条）";
+    stopInput.addEventListener("input", function () {
+      if (modeChangesBlocked()) return;
+      onFieldChange(stopDef, stopInput.value);
+    });
+
+    extra.append(intInput, stopInput);
+
+    top.addEventListener("click", function () {
+      expandedRows.maxLength = !expandedRows.maxLength;
+      extra.hidden = !expandedRows.maxLength;
+      updatePopoverPosition();
+    });
+
+    row.append(top, extra);
+    return row;
   }
 
   function onFieldChange(def, rawValue) {
@@ -473,68 +461,49 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PARAM_C
   function refreshPopoverFields() {
     if (!popover) return;
     var params = loadParameters(getActiveSessionId());
-    var count = countActiveParams(params);
     var blocked = modeChangesBlocked();
 
-    var countText = popover.querySelector("#aiwriter-param-count-text");
-    var dot = popover.querySelector(".aiwriter-param-footer__dot");
-    if (countText) countText.textContent = count > 0 ? "已自定义 " + count + " 项参数" : "使用模型默认设置";
-    if (dot) dot.classList.toggle("is-active", count > 0);
-
-    var resetAllBtn = popover.querySelector(".aiwriter-param-btn-reset-all");
-    if (resetAllBtn) resetAllBtn.disabled = blocked || count === 0;
-
     PARAM_FIELDS.forEach(function (def) {
-      var fieldEl = popover.querySelector('[data-param-key="' + def.key + '"]');
-      if (!fieldEl) return;
+      if (def.key === "stopSequences") {
+        var ta = popover.querySelector(".s5-textarea");
+        if (ta && document.activeElement !== ta) {
+          ta.disabled = blocked;
+          var sv = params.stopSequences;
+          ta.value = Array.isArray(sv) ? sv.join("\n") : "";
+        }
+        return;
+      }
+
+      var rowEl = popover.querySelector('[data-param-key="' + def.key + '"]');
+      if (!rowEl) return;
 
       var val = params[def.key];
       var isSet = val !== undefined;
 
-      fieldEl.classList.toggle("is-active", isSet);
-
-      var valText = fieldEl.querySelector(".aiwriter-param-field__val-text");
-      var resetBtn = fieldEl.querySelector(".aiwriter-param-btn-reset-field");
-      if (resetBtn) resetBtn.disabled = blocked || !isSet;
-
-      if (valText) {
-        if (!isSet) {
-          valText.textContent = def.defaultHint;
-          valText.classList.add("is-default");
+      var valSpan = rowEl.querySelector(".s5-val");
+      if (valSpan) {
+        if (def.key === "maxLength") {
+          valSpan.textContent = isSet ? String(val) + " ›" : "默认 ›";
+          valSpan.classList.toggle("is-default", !isSet);
+          valSpan.classList.toggle("is-accent", isSet);
         } else {
-          valText.classList.remove("is-default");
-          if (def.type === "lines") {
-            valText.textContent = val.length + " 条规则";
-          } else if (def.type === "float") {
-            valText.textContent = Number(val).toFixed(2);
-          } else {
-            valText.textContent = String(val);
-          }
+          valSpan.textContent = isSet ? Number(val).toFixed(2) : "默认";
+          valSpan.classList.toggle("is-default", !isSet);
+          valSpan.classList.toggle("is-accent", isSet);
         }
       }
 
       if (def.type === "float") {
-        var slider = fieldEl.querySelector(".aiwriter-param-slider");
-        var numInput = fieldEl.querySelector(".aiwriter-param-input-num");
+        var slider = rowEl.querySelector(".s5-slider");
         if (slider) {
           slider.disabled = blocked;
           slider.value = isSet ? String(val) : String((def.min + def.max) / 2);
         }
-        if (numInput && document.activeElement !== numInput) {
-          numInput.disabled = blocked;
-          numInput.value = isSet ? String(val) : "";
-        }
       } else if (def.type === "int") {
-        var intInput = fieldEl.querySelector(".aiwriter-param-input-full");
+        var intInput = rowEl.querySelector(".s5-input");
         if (intInput && document.activeElement !== intInput) {
           intInput.disabled = blocked;
           intInput.value = isSet ? String(val) : "";
-        }
-      } else if (def.type === "lines") {
-        var textarea = fieldEl.querySelector(".aiwriter-param-textarea");
-        if (textarea && document.activeElement !== textarea) {
-          textarea.disabled = blocked;
-          textarea.value = isSet && Array.isArray(val) ? val.join("\n") : "";
         }
       }
     });
@@ -545,7 +514,7 @@ if (typeof window !== "undefined" && window.__TRACE__) window.__TRACE__("PARAM_C
     var rect = popoverAnchor.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    var popoverWidth = Math.min(370, window.innerWidth - 20);
+    var popoverWidth = Math.min(340, window.innerWidth - 20);
     popover.style.width = popoverWidth + "px";
 
     // Align horizontally with anchor left, clamp inside viewport

@@ -28,7 +28,7 @@ public class SkillPlazaController {
     }
 
     @GetMapping("/home")
-    public Map<String, Object> home(@RequestAttribute UUID userId) {
+    public Map<String, Object> home(@RequestAttribute(required = false) UUID userId) {
         List<Map<String, Object>> items = cards(userId, "", "");
         List<Map<String, Object>> hot = items.stream()
                 .sorted(Comparator.comparingLong((Map<String, Object> item) -> number(item.get("downloads"))).reversed())
@@ -43,7 +43,7 @@ public class SkillPlazaController {
     }
 
     @GetMapping
-    public Map<String, Object> list(@RequestAttribute UUID userId,
+    public Map<String, Object> list(@RequestAttribute(required = false) UUID userId,
                                    @RequestParam(defaultValue = "hot") String sort,
                                    @RequestParam(defaultValue = "") String query,
                                    @RequestParam(defaultValue = "") String target,
@@ -65,7 +65,7 @@ public class SkillPlazaController {
     }
 
     @GetMapping("/{skillId}")
-    public Map<String, Object> detail(@RequestAttribute UUID userId, @PathVariable UUID skillId) {
+    public Map<String, Object> detail(@RequestAttribute(required = false) UUID userId, @PathVariable UUID skillId) {
         return jdbc.query("""
                 select d.id, d.skill_name, d.title, d.description, d.plaza_download_count,
                        extract(epoch from d.created_at) * 1000 as created_ms,
@@ -101,7 +101,7 @@ public class SkillPlazaController {
     }
 
     @GetMapping("/{skillId}/comments")
-    public Map<String, Object> comments(@RequestAttribute UUID userId, @PathVariable UUID skillId,
+    public Map<String, Object> comments(@RequestAttribute(required = false) UUID userId, @PathVariable UUID skillId,
                                        @RequestParam(defaultValue = "1") int page,
                                        @RequestParam(defaultValue = "20") int size,
                                        @RequestParam(defaultValue = "new") String sort) {

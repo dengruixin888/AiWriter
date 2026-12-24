@@ -58,17 +58,6 @@ export {
   type SteeringEvent,
 } from "./agent-steering";
 
-// 3. RAG 世界观检索系统：全文检索、向量混合检索与事实实体图谱
-export {
-  chunkDocument,
-  lexicalRankChunks,
-  cosineSimilarity,
-  reciprocalRankFusion,
-  searchWorldview,
-  type WorldChunk,
-  type WorldSearchResult,
-} from "./rag-worldview";
-
 // 4. 安全加固与策略网关：路径沙箱、提示词分层、注入检测与版本验签
 export {
   validateProjectPath,
@@ -132,21 +121,6 @@ export {
   type LangfuseTracePayload,
   type RawAgentTraceEvent,
 } from "./telemetry-exporter";
-
-// 10. Multi-Agent 写作协作组 (Writer-Critic-Editor Pipeline)
-export {
-  CREW_SYSTEM_PROMPTS,
-  buildCriticPrompt,
-  buildEditorPrompt,
-  buildWriterRevisionPrompt,
-  parseCriticReport,
-  runCollaborativeCrewPipeline,
-  type CrewRole,
-  type CriticIssue,
-  type CrewReviewResult,
-  type CrewWorkflowConfig,
-  type CrewWorkflowResult,
-} from "./multi-agent-crew";
 
 // 11. 跨设备续跑与快照恢复管理器 (Cross-device Resume & Snapshot)
 export {

@@ -22,7 +22,7 @@ const reportPending = computed(() => reports.value.filter(row => !row.decision).
 const shortcuts = computed(() => ([
   { path: 'users', title: '用户管理', description: '查看作者与账号', permission: 'users.view', icon: 'users' },
   { path: 'models', title: 'AI 服务', description: '模型线路与调用', permission: 'models.view', icon: 'cpu' },
-  { path: 'plugins', title: '技能广场', description: '管理写作技能', permission: 'skills.view', icon: 'sparkles' },
+  { path: 'plugins', title: '技能分发', description: '管理写作技能', permission: 'skills.view', icon: 'sparkles' },
   { path: 'team', title: '团队与权限', description: '管理成员与角色', permission: 'roles.manage', icon: 'shield' }
 ] as const).filter(item => access.can(item.permission)))
 

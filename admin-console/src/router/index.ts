@@ -443,7 +443,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
-      title: '技能广场',
+      title: '技能分发',
       titleKey: 'admin.plugins.title',
       descriptionKey: 'admin.plugins.description', aiwriterResource: 'skills', description: '管理可复用写作技能与版本。'
     }
@@ -455,7 +455,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: true,
-      title: '提示词广场',
+      title: '角色分发',
       titleKey: 'admin.prompts.title',
       descriptionKey: 'admin.prompts.description',
       description: '管理可复用提示词与版本。'

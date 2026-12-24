@@ -1,7 +1,15 @@
 mod commands;
 
+use tauri::Manager;
+
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            if let (Some(window), Some(icon)) = (app.get_webview_window("main"), app.default_window_icon()) {
+                let _ = window.set_icon(icon.clone());
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::app_environment,
             commands::book_archive::local_backup_write,

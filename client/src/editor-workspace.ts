@@ -545,7 +545,16 @@ export function installEditorWorkspace(bindings: Bindings) {
       void nativeWindow.onCloseRequested(async (event: any) => {
         if (closing) return;
         event.preventDefault();
-        if (await workspace.beforeLeave({ close: true })) { workspace.persist(); closing = true; await nativeWindow.close(); }
+        if (await workspace.beforeLeave({ close: true })) {
+          workspace.persist();
+          closing = true;
+          try {
+            await (nativeWindow.destroy?.() ?? nativeWindow.close());
+          } catch (error) {
+            closing = false;
+            throw error;
+          }
+        }
       });
     }
   }

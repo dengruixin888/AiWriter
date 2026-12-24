@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
 type Locale = 'zh' | 'en'
-type PreviewTab = 'write' | 'review' | 'memory'
+type PreviewTab = 'write'
 
 interface AppVersionPayload {
   latestVersion?: string
@@ -90,7 +90,7 @@ const content = computed(() => {
         titleLine1: 'AI Agent Workbench',
         titleLine2: 'Built for Long-Form Fiction',
         subtitle:
-          'Write offline in your local disk library with Markdown/TXT sovereignty, orchestrate Writer → Critic → Editor multi-agent pipelines, and optionally sync across devices via a production-grade Spring Boot control plane.',
+          'Write offline in your local disk library with Markdown/TXT sovereignty, and optionally sync across devices via a production-grade Spring Boot control plane.',
         ctaDownload: 'Download Desktop',
         ctaConsole: authStore.isAuthenticated ? 'Open Console' : 'Sign In / Cloud',
         ctaGithub: 'Star on GitHub',
@@ -107,14 +107,12 @@ const content = computed(() => {
         desc: 'Switch between core workflows to see how AiWriter pairs distraction-free long-form editing with transparent agent orchestration.',
         tabs: [
           { id: 'write' as PreviewTab, label: 'Chapter Drafting' },
-          { id: 'review' as PreviewTab, label: 'Multi-Agent Review' },
-          { id: 'memory' as PreviewTab, label: 'RAG World Graph' },
         ],
       },
       features: {
         eyebrow: 'Core Capabilities',
         title: 'Craftsmanship for Writers. Rigor for Engineers.',
-        desc: 'Six pillars uniting creative privacy with production-grade distributed engineering.',
+        desc: 'Four pillars uniting creative privacy with production-grade distributed engineering.',
         items: [
           {
             tag: 'LOCAL-FIRST',
@@ -125,16 +123,6 @@ const content = computed(() => {
             tag: 'AGENT LOOP',
             title: '12-Round ReAct & Steering',
             desc: '80,000 token budget, 4,096 output cap, up to 8 tool calls per round, human-in-the-loop confirmation on writes/deletes, plus live SteeringController & replanPlan.',
-          },
-          {
-            tag: 'PIPELINE',
-            title: 'Writer → Critic → Editor',
-            desc: 'Bounded 2-round multi-agent revision pipeline focused on plot continuity, pacing, and de-AI-slop polishing before changes touch your manuscript.',
-          },
-          {
-            tag: 'MEMORY & RAG',
-            title: 'Hybrid Retrieval & World Graph',
-            desc: 'Local chunking + lexical + optional vector reranking with cloud PostgreSQL persistence for entities, facts, timeline conflict checks, and 4-state memory governance.',
           },
           {
             tag: 'EXTENSIBLE',
@@ -216,7 +204,7 @@ const content = computed(() => {
       titleLine1: '为长篇创作而生的',
       titleLine2: 'AI Agent 写作工作台',
       subtitle:
-        '正文以 Markdown/TXT 形式稳稳掌握在本地磁盘书库；内置 Writer → Critic → Editor 多智能体审校管线与 RAG 世界观记忆，并支持通过云端 Spring Boot 控制面按需多端同步与团队运营。',
+        '正文以 Markdown/TXT 形式稳稳掌握在本地磁盘书库，并支持通过云端 Spring Boot 控制面按需多端同步与团队运营。',
       ctaDownload: '下载桌面端',
       ctaConsole: authStore.isAuthenticated ? '进入控制台' : '登录 / 云端账号',
       ctaGithub: 'GitHub 开源',
@@ -230,11 +218,9 @@ const content = computed(() => {
     workbench: {
       eyebrow: '交互式工作台示意',
       title: '既专注沉浸写作，又透明掌控 Agent',
-      desc: '点击下方标签，直观感受 AiWriter 在正文续写、多智能体审校与世界观记忆中的三栏协作流。',
+      desc: '直观感受 AiWriter 在正文续写中的协作流与人工确认机制。',
       tabs: [
         { id: 'write' as PreviewTab, label: '正文续写' },
-        { id: 'review' as PreviewTab, label: '多智能体审校' },
-        { id: 'memory' as PreviewTab, label: 'RAG 世界观记忆' },
       ],
     },
     features: {
@@ -251,16 +237,6 @@ const content = computed(() => {
           tag: 'AGENT LOOP',
           title: '12 轮 ReAct 与运行中干预',
           desc: '80,000 Token 预算、单步 4,096 输出上限、最多 8 次工具调用；写入与删除触发人工确认，支持 SteeringController 实时干预与 replanPlan 重规划。',
-        },
-        {
-          tag: 'PIPELINE',
-          title: 'Writer → Critic → Editor',
-          desc: '有界 2 轮多智能体修订管线，先检查剧情连贯性与节奏，再执行去 AI 套话润色，把关后再落盘正文。',
-        },
-        {
-          tag: 'MEMORY & RAG',
-          title: '混合检索与四态记忆治理',
-          desc: '本地分块 + 词法排序 + 可选 Embeddings 重排，云端 PostgreSQL 持久化实体、事实与时间线冲突检测，按分形摘要动态装配上下文。',
         },
         {
           tag: 'EXTENSIBLE',
@@ -327,48 +303,6 @@ const content = computed(() => {
 })
 
 const previewContent = computed(() => {
-  if (activeTab.value === 'review') {
-    return isZh.value
-      ? {
-          status: 'Critic → Editor · 修订第 2/2 轮',
-          prompt: '审校第 14 章「雨夜茶馆」的节奏与角色语气',
-          steps: [
-            { role: 'Writer', state: '已完成', text: '生成 2,480 字初稿，埋入「旧怀表裂纹」伏笔。' },
-            { role: 'Critic', state: '发现 2 处', text: '沈衡对白偏书面化；中段环境描写重复两次，建议压缩 120 字。' },
-            { role: 'Editor', state: '待确认', text: '已完成去 AI 套话润色，保留克制短句。等待人工点击「应用修改」。' },
-          ],
-        }
-      : {
-          status: 'Critic → Editor · Revision 2/2',
-          prompt: 'Review pacing and voice consistency in Ch.14 "Rainy Teahouse"',
-          steps: [
-            { role: 'Writer', state: 'Done', text: 'Drafted 2,480 chars and planted the cracked pocket-watch clue.' },
-            { role: 'Critic', state: '2 notes', text: 'Shen Heng sounds overly formal; trim redundant weather imagery (~120 chars).' },
-            { role: 'Editor', state: 'Approval', text: 'Polished prose to crisp natural dialogue. Awaiting human confirmation.' },
-          ],
-        }
-  }
-  if (activeTab.value === 'memory') {
-    return isZh.value
-      ? {
-          status: 'RAG 混合检索 · 命中 4 条确认态记忆',
-          prompt: '查询第 14 章前「林晚照」的时间线与持有物',
-          steps: [
-            { role: 'Entity', state: '已确认', text: '林晚照 · 钟表匠之女 · 右袖口留有第 7 章火漆印记。' },
-            { role: 'Timeline', state: '无冲突', text: '1932 年秋于南城渡口出现，与第 11 章电报记录一致。' },
-            { role: 'Context', state: '预算内', text: '动态装配分形摘要 1,840 / 80,000 tokens，跳过 1 条待核实传闻。' },
-          ],
-        }
-      : {
-          status: 'Hybrid RAG · 4 confirmed memories matched',
-          prompt: 'Fetch Lin Wanzhao timeline and possessions prior to Ch.14',
-          steps: [
-            { role: 'Entity', state: 'Verified', text: 'Lin Wanzhao · Watchmaker daughter · Wax-seal stain from Ch.7.' },
-            { role: 'Timeline', state: 'Clean', text: 'Appeared at South Ferry in autumn 1932, matching Ch.11 telegram.' },
-            { role: 'Context', state: 'Budget OK', text: 'Assembled fractal summary (1,840 / 80,000 tokens). Skipped 1 rumor.' },
-          ],
-        }
-  }
   return isZh.value
     ? {
         status: 'ReAct Loop · 第 3/12 轮 · 本地磁盘模式',

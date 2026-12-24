@@ -8,7 +8,6 @@ import { createUsageEntry, createTraceEvent, type ModelPricing, type UsageEntry,
 import { buildTieredMemoryContext, createWorkingMemory, type TieredMemorySystem } from "./memory-system.ts";
 import { getDefaultGuardrail } from "./content-guardrails.ts";
 import { ResilientLlmRouter, type ResilientCompletionResult } from "./resilient-llm-router.ts";
-import { runCollaborativeCrewPipeline } from "./multi-agent-crew.ts";
 import type { TelemetryBatchDispatcher } from "./telemetry-exporter.ts";
 import type { SteeringController } from "./agent-steering.ts";
 import type { TransactionUndoManager } from "./transaction-undo-manager.ts";
@@ -20,7 +19,7 @@ export type OrchestratorContext = {
   maxRounds?: number;
   tokenBudget?: number;
   maxOutputTokens?: number;
-  mode?: "solo" | "collaborative";
+  mode?: "solo";
   signal?: AbortSignal;
   sessionId?: string;
   memorySystem?: TieredMemorySystem;
@@ -217,7 +216,7 @@ export class AgentOrchestrator {
         usageEntry,
       };
 
-      if (turn.content && ctx.mode !== "collaborative") {
+      if (turn.content) {
         const guard = getDefaultGuardrail().filter(turn.content);
         if (guard.blocked) {
           plan = updatePlanStep(plan, "GENERATE", "FAILED", {}, "CONTENT_SAFETY_BLOCKED");
@@ -239,55 +238,8 @@ export class AgentOrchestrator {
       });
 
       if (calls.length === 0) {
-        let finalContent = turn.content || "";
-
-        if (ctx.mode === "collaborative" && finalContent) {
-          plan = updatePlanStep(plan, "GENERATE", "COMPLETED", { rawLength: finalContent.length });
-          plan = updatePlanStep(plan, "CRITIC_REVIEW", "RUNNING");
-
-          const crewResult = await runCollaborativeCrewPipeline(
-            ctx.userMessage,
-            async (role, sysPrompt, usrPrompt, revRound) => {
-              if (role === "WRITER" && revRound === 0) {
-                return { content: finalContent, inputTokens: 0, outputTokens: 0 };
-              }
-              const crewReqId = generateId();
-              const crewRes = await resilientRouter.execute(async () => {
-                return this.api.completeBuiltin(
-                  [
-                    { role: "system", content: sysPrompt },
-                    { role: "user", content: usrPrompt },
-                  ],
-                  [],
-                  { requestId: crewReqId, maxOutputTokens: ctx.maxOutputTokens },
-                );
-              });
-              const u = crewRes.usage as Partial<BillingUsage> | undefined;
-              tokensUsed += Number(u?.inputTokens || 0) + Number(u?.outputTokens || 0);
-              return {
-                content: crewRes.content || "",
-                inputTokens: Number(u?.inputTokens || 0),
-                outputTokens: Number(u?.outputTokens || 0),
-              };
-            },
-            {
-              maxRevisions: 2,
-              worldContext: referenceData,
-              onCriticFeedback: (review, rev) => {
-                plan = updatePlanStep(plan, "CRITIC_REVIEW", review.passed ? "COMPLETED" : "RUNNING", { review, revision: rev });
-              },
-              onRevisionRequested: (issues, rev) => {
-                plan = updatePlanStep(plan, "CRITIC_REVIEW", "RUNNING", { revisionRequested: rev, issues });
-              },
-            },
-          );
-
-          plan = updatePlanStep(plan, "CRITIC_REVIEW", "COMPLETED", { revisions: crewResult.revisionsCount });
-          plan = updatePlanStep(plan, "STYLE_EDIT", "COMPLETED", { finalTextLength: crewResult.finalText.length });
-          finalContent = crewResult.finalText;
-        } else {
-          plan = updatePlanStep(plan, "GENERATE", "COMPLETED", { outputLength: finalContent.length });
-        }
+        const finalContent = turn.content || "";
+        plan = updatePlanStep(plan, "GENERATE", "COMPLETED", { outputLength: finalContent.length });
 
         const guard = getDefaultGuardrail().filter(finalContent);
         if (guard.blocked) {

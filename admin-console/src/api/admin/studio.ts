@@ -24,7 +24,7 @@ export const pages = [
   ['ops','工作台',''],['support','客服工单','support.view'],['community','社区推荐','community.recommend'],
   ['reports','举报处理','community.moderate'],['models','AI 服务','models.view'],['billing','会员与积分','billing.view'],
   ['reviews','复核中心',''],['team','团队与权限','roles.manage'],['users','用户管理','users.view'],
-  ['subscriptions','会员权益','membership.view'],['plugins','技能广场','skills.view'],['prompts','提示词广场','prompts.view'],
+  ['subscriptions','会员权益','membership.view'],['plugins','技能分发','skills.view'],['prompts','角色分发','prompts.view'],
   ['audit-logs','操作审计','audit.view'],['proxies','系统诊断','diagnostics.view'],['settings','系统设置','diagnostics.view'],
   ['payment','支付管理','billing.view']
 ]

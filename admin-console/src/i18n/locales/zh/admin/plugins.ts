@@ -1,6 +1,6 @@
 export default {
   plugins: {
-    title: '技能广场',
+    title: '技能分发',
     description: '管理可复用写作技能、版本和作品启用范围。',
     upload: '安装插件',
     uploadHint: '仅接受 .s2plugin 包；默认要求可信发布者签名。',

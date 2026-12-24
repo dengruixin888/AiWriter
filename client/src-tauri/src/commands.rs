@@ -67,6 +67,12 @@ fn data_dir() -> PathBuf {
     if let Some(profile) = profile_dir() {
         return profile;
     }
+    if let Some(exe_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(|dir| dir.to_path_buf()))
+    {
+        return exe_dir;
+    }
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join("AiWriter")
@@ -346,16 +352,20 @@ fn now_ms() -> u64 {
 fn configured_library_root() -> Result<Option<PathBuf>, String> {
     match std::fs::read_to_string(library_config_file()) {
         Ok(value) => {
-            let path = PathBuf::from(value.trim());
-            if path.is_dir() {
-                Ok(Some(path))
-            } else {
-                Ok(None)
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                let path = PathBuf::from(trimmed);
+                if path.is_dir() {
+                    return Ok(Some(path));
+                }
             }
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.to_string()),
     }
+    let default_root = data_dir().join("books");
+    std::fs::create_dir_all(&default_root).map_err(|error| error.to_string())?;
+    Ok(Some(default_root))
 }
 
 fn set_library_root(root: &Path) -> Result<(), String> {
@@ -991,23 +1001,71 @@ fn write_checked_file(
     })
 }
 
+fn copy_dir_recursive_append(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst).map_err(|error| error.to_string())?;
+    for entry in std::fs::read_dir(src).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let file_type = entry.file_type().map_err(|error| error.to_string())?;
+        let src_path = entry.path();
+        let dst_path = dst.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_dir_recursive_append(&src_path, &dst_path)?;
+        } else if file_type.is_file() && !dst_path.exists() {
+            std::fs::copy(&src_path, &dst_path).map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn unique_append_dir(root: &Path, base_name: &str) -> PathBuf {
+    let candidate = root.join(base_name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let mut index = 2u32;
+    loop {
+        let next = root.join(format!("{} ({})", base_name, index));
+        if !next.exists() {
+            return next;
+        }
+        index += 1;
+    }
+}
+
 #[tauri::command]
 pub fn open_library_directory() -> Result<Option<LibraryScan>, String> {
     let selected = rfd::FileDialog::new()
-        .set_title("选择小说目录")
+        .set_title("加载小说")
         .pick_folder();
-    let Some(root) = selected else {
+    let Some(source_root) = selected else {
         return Ok(None);
     };
-    let scan = scan_root(&root)?;
-    if scan.books.is_empty() {
+    let source_scan = scan_root(&source_root)?;
+    if source_scan.books.is_empty() {
         return Err(format!(
             "没有发现包含 .md 或 .txt 文件的小说目录；已跳过 {} 个空目录",
-            scan.skipped
+            source_scan.skipped
         ));
     }
-    set_library_root(&root)?;
-    Ok(Some(scan))
+    let storage_root = configured_library_root()?.unwrap_or_else(|| data_dir().join("books"));
+    std::fs::create_dir_all(&storage_root).map_err(|error| error.to_string())?;
+
+    let same_dir = std::fs::canonicalize(&source_root).ok()
+        == std::fs::canonicalize(&storage_root).ok();
+    if !same_dir {
+        for book in &source_scan.books {
+            let src_book_dir = source_root.join(&book.folder);
+            if !src_book_dir.is_dir() {
+                continue;
+            }
+            let target_book_dir = unique_append_dir(&storage_root, &book.folder);
+            copy_dir_recursive_append(&src_book_dir, &target_book_dir)?;
+        }
+    }
+
+    set_library_root(&storage_root)?;
+    let final_scan = scan_root(&storage_root)?;
+    Ok(Some(final_scan))
 }
 
 #[tauri::command]

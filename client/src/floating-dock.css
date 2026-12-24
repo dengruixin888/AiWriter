@@ -64,6 +64,8 @@
 .floating-dock-mobile { display: none; }
 
 .header__account-avatar {
+  position: relative;
+  z-index: 2;
   align-self: center;
   width: 30px;
   height: 30px;
@@ -75,12 +77,52 @@
   font-weight: 600;
   line-height: 30px;
   text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
   transition: transform .12s ease, background .15s ease;
 }
 
 .header__account-avatar:hover,
 .header__account-avatar:focus-visible { background: var(--c-accent, #2563eb); transform: scale(1.05); }
 .header__account-avatar:focus-visible { outline: 2px solid var(--c-accent, #2563eb); outline-offset: 2px; }
+.rail-min-btn {
+  position: fixed;
+  bottom: 8px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  outline: none;
+  transition: background .14s ease, color .14s ease;
+}
+.rail-min-btn[hidden] {
+  display: none !important;
+}
+.rail-min-btn:hover {
+  background: var(--c-row-hover, #efeff0);
+  color: #18181b;
+}
+.rail-min-btn:focus {
+  outline: none;
+}
+.rail-min-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--c-accent, #2563eb) 45%, transparent);
+  outline-offset: 1px;
+}
+.librail-dock-toggle { left: 8px; }
+.srail-dock-toggle { right: 8px; }
+.librail > .filetree,
+.srail__list { padding-bottom: 36px; }
+.srail__compact-foot { display: none !important; border-top: 0 !important; }
+.userbar { border-top: 0 !important; }
 .userbar--source-hidden {
   position: fixed !important;
   z-index: -1 !important;
