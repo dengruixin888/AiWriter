@@ -3,15 +3,8 @@ import { classifyIntent, classifyIntentRules } from "../src/intent-router.ts";
 import { appendSessionMemory, compactSessionMemory, memoryContext, mergeSessionMemory } from "../src/session-memory.ts";
 import { createAgentRecoveryKey, decryptAgentResumeSnapshot, encryptAgentResumeSnapshot } from "../src/agent-resume-crypto.ts";
 import { toolAccess, toolRegistryEntries, toolSpecsFromRegistry } from "../src/tool-registry.ts";
-import { extractWorldGraph, mergeWorldGraph, searchConfirmedWorldGraph } from "../src/world-graph.ts";
 
 // New modular technologies
-import {
-  createWorkingMemory,
-  matchProceduralRules,
-  buildTieredMemoryContext,
-  BUILTIN_PROCEDURAL_RULES,
-} from "../src/memory-system.ts";
 import {
   createPlanFromIntent,
   updatePlanStep,
@@ -83,24 +76,6 @@ memory = mergeSessionMemory(memory, [
 ], "前文摘要", 3000);
 assert.equal(memory.records.some((record) => record.kind === "OPEN_QUESTION"), false);
 
-const extracted = extractWorldGraph("世界观/人物.md", 7, [
-  "## 人物：林澈",
-  "实体：LOCATION|雾港|沿海贸易城镇",
-  "事实：林澈|持有|黑刃",
-  "关系：林澈|信任|顾遥",
-  "时间线：第3年|林澈|加入|巡夜队",
-  "时间线：缺少分隔符",
-].join("\n"), 4000);
-assert.equal(extracted.filter((item) => item.kind === "ENTITY").length, 2);
-assert.equal(extracted.filter((item) => item.kind === "FACT").length, 3);
-let graph = mergeWorldGraph([], extracted, 4000);
-graph = graph.map((item) => ({ ...item, status: "CONFIRMED" }));
-assert.equal(searchConfirmedWorldGraph(graph, "林澈 黑刃", 8).length, 4);
-const nextRevision = extractWorldGraph("世界观/人物.md", 8, "## 人物：林澈", 5000);
-graph = mergeWorldGraph(graph, nextRevision, 5000);
-assert.ok(graph.filter((item) => String(item.sourceRevision) === "7").every((item) => item.status === "STALE"));
-assert.equal(searchConfirmedWorldGraph(graph, "黑刃", 8).length, 0);
-
 const recoveryKey = createAgentRecoveryKey();
 assert.equal(recoveryKey.length, 43);
 const resumeState = { runId: "run-1", messages: [{ role: "user", content: "private prompt" }], nextRound: 3, tokensUsed: 250 };
@@ -109,33 +84,6 @@ assert.ok(!encryptedState.includes("private prompt"));
 assert.deepEqual(await decryptAgentResumeSnapshot(encryptedState, recoveryKey, "project-1", "run-1"), resumeState);
 await assert.rejects(() => decryptAgentResumeSnapshot(encryptedState, recoveryKey, "project-2", "run-1"));
 await assert.rejects(() => decryptAgentResumeSnapshot(encryptedState, createAgentRecoveryKey(), "project-1", "run-1"));
-
-// --- New Feature Suite 1: 记忆系统 (Tiered Memory: Working, Session, Long-Term, Procedural) ---
-const workingMem = createWorkingMemory({
-  activeGoal: "根据第二卷伏笔续写主角突破金丹期",
-  activeIntent: "EXPAND",
-  targetFiles: ["正文/第二卷/第十章.md"],
-  mentionedEntities: ["林澈", "金丹劫"],
-});
-assert.equal(workingMem.activeGoal, "根据第二卷伏笔续写主角突破金丹期");
-assert.equal(workingMem.targetFiles[0], "正文/第二卷/第十章.md");
-
-const matchedProcedural = matchProceduralRules(BUILTIN_PROCEDURAL_RULES, "REWRITE", "克制叙事");
-assert.ok(matchedProcedural.length > 0);
-assert.equal(matchedProcedural[0].name, "去AI化克制叙事");
-
-const tieredContext = buildTieredMemoryContext({
-  working: workingMem,
-  session: memory,
-  longTerm: [
-    { id: "lt1", kind: "RULE", content: "突破金丹需渡三道天雷", status: "CONFIRMED", confidence: 1, updatedAt: 1000 },
-    { id: "lt2", kind: "PLOT", content: "未决伏笔草稿", status: "PROPOSED", confidence: 0.5, updatedAt: 1000 },
-  ],
-  procedural: BUILTIN_PROCEDURAL_RULES,
-}, { style: "克制叙事" });
-assert.match(tieredContext, /程序记忆/);
-assert.match(tieredContext, /突破金丹需渡三道天雷/);
-assert.doesNotMatch(tieredContext, /未决伏笔草稿/, "proposed long-term items must not leak unless explicitly included");
 
 // --- New Feature Suite 2: 规划系统 (Explicit Plan, Step, Checkpoint) ---
 let testPlan = createPlanFromIntent("续写主角突破金丹劫", "EXPAND", { slots: { requiresWrite: "true" } });

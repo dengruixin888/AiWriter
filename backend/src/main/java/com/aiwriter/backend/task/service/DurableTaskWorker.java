@@ -1,7 +1,5 @@
 package com.aiwriter.backend.task.service;
 
-import com.aiwriter.backend.agent.service.ConsistencyService;
-import com.aiwriter.backend.agent.service.WorldKnowledgeService;
 import com.aiwriter.backend.common.ApiException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -27,8 +25,6 @@ public class DurableTaskWorker {
     private final ObjectMapper mapper;
     private final TaskEventService events;
     private final TaskRuntimeRegistry runtime;
-    private final WorldKnowledgeService world;
-    private final ConsistencyService consistency;
     private final Executor executor;
     private final int maxAttempts;
     private final int maxWorkers;
@@ -38,7 +34,6 @@ public class DurableTaskWorker {
     private final Set<UUID> activeTasks = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public DurableTaskWorker(JdbcTemplate jdbc, ObjectMapper mapper, TaskEventService events, TaskRuntimeRegistry runtime,
-                             WorldKnowledgeService world, ConsistencyService consistency,
                              @Qualifier("durableTaskExecutor") Executor executor,
                              @Value("${aiwriter.tasks.max-attempts:3}") int maxAttempts,
                              @Value("${aiwriter.tasks.max-workers:4}") int maxWorkers,
@@ -47,8 +42,6 @@ public class DurableTaskWorker {
         this.mapper = mapper;
         this.events = events;
         this.runtime = runtime;
-        this.world = world;
-        this.consistency = consistency;
         this.executor = executor;
         this.maxAttempts = Math.max(1, Math.min(8, maxAttempts));
         this.maxWorkers = Math.max(1, Math.min(4, maxWorkers));
@@ -133,19 +126,7 @@ public class DurableTaskWorker {
 
     private Map<String, Object> executeOperation(TaskClaim claim, AtomicBoolean cancelled) {
         if (cancelled.get()) return Map.of();
-        return switch (claim.type()) {
-            case "WORLD_REINDEX" -> {
-                Map<String, Object> indexed = world.reindex(claim.userId(), claim.projectId());
-                yield Map.of("indexed", boundedCount(indexed.get("indexed")), "updated", boundedCount(indexed.get("updated")));
-            }
-            case "MEMORY_CONSISTENCY" -> {
-                Map<String, Object> scan = consistency.checkMemoryConflicts(claim.userId(), claim.projectId(), 100);
-                Object conflicts = scan.get("conflicts");
-                int count = conflicts instanceof java.util.Collection<?> items ? Math.min(100, items.size()) : 0;
-                yield Map.of("checkedItems", boundedCount(scan.get("checkedItems")), "conflictCount", count);
-            }
-            default -> throw ApiException.badRequest("INVALID_TASK_TYPE", "Task type is not supported");
-        };
+        throw ApiException.badRequest("INVALID_TASK_TYPE", "Task type is not supported: " + claim.type());
     }
 
     private void failOrRetry(TaskClaim claim, String errorCode, boolean retryable) {

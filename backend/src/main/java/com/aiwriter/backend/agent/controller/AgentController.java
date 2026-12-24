@@ -1,15 +1,11 @@
 package com.aiwriter.backend.agent.controller;
 
 import com.aiwriter.backend.agent.service.EvaluationService;
-import com.aiwriter.backend.agent.service.ConsistencyService;
 import com.aiwriter.backend.agent.service.AgentRunService;
 import com.aiwriter.backend.agent.service.AgentSnapshotService;
-import com.aiwriter.backend.agent.service.MemoryService;
 import com.aiwriter.backend.agent.service.PlanningService;
 import com.aiwriter.backend.agent.service.PolicyGate;
 import com.aiwriter.backend.agent.service.UsageTraceService;
-import com.aiwriter.backend.agent.service.WorldKnowledgeService;
-import com.aiwriter.backend.agent.service.WorldGraphService;
 import com.aiwriter.backend.agent.service.ToolRegistryService;
 import com.aiwriter.backend.project.service.ProjectAuthorizationService;
 import jakarta.validation.Valid;
@@ -25,54 +21,23 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/projects/{projectId}/agent")
 public class AgentController {
-    private final MemoryService memories;
     private final PlanningService planning;
-    private final WorldKnowledgeService world;
-    private final WorldGraphService graph;
     private final ToolRegistryService tools;
     private final PolicyGate policy;
     private final UsageTraceService usage;
     private final EvaluationService evaluations;
-    private final ConsistencyService consistency;
     private final AgentRunService runs;
     private final AgentSnapshotService snapshots;
     private final ProjectAuthorizationService authorization;
 
-    public AgentController(MemoryService memories, PlanningService planning, WorldKnowledgeService world, WorldGraphService graph, ToolRegistryService tools, PolicyGate policy, UsageTraceService usage, EvaluationService evaluations, ConsistencyService consistency, AgentRunService runs, AgentSnapshotService snapshots, ProjectAuthorizationService authorization) {
-        this.memories = memories; this.planning = planning; this.world = world; this.graph = graph; this.tools = tools; this.policy = policy; this.usage = usage; this.evaluations = evaluations; this.consistency = consistency; this.runs = runs; this.snapshots = snapshots; this.authorization = authorization;
+    public AgentController(PlanningService planning, ToolRegistryService tools, PolicyGate policy, UsageTraceService usage, EvaluationService evaluations, AgentRunService runs, AgentSnapshotService snapshots, ProjectAuthorizationService authorization) {
+        this.planning = planning; this.tools = tools; this.policy = policy; this.usage = usage; this.evaluations = evaluations; this.runs = runs; this.snapshots = snapshots; this.authorization = authorization;
     }
 
     @PostMapping("/plans")
     public Map<String, Object> createPlan(@RequestAttribute UUID userId, @PathVariable UUID projectId, @Valid @RequestBody PlanCreateRequest request) {
         return planning.create(userId, projectId, request.sessionId(), request.intent(), request.goal(), request.maxSteps());
     }
-
-    @GetMapping("/memory")
-    public List<Map<String, Object>> memory(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestParam(required = false) String q, @RequestParam(defaultValue = "20") int limit) { return memories.search(userId, projectId, q, limit); }
-
-    @PostMapping("/memory")
-    public Map<String, Object> createMemory(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestBody MemoryService.MemoryRequest request) { return memories.create(userId, projectId, request); }
-
-    @PatchMapping("/memory/{memoryId}")
-    public Map<String, Object> updateMemory(@RequestAttribute UUID userId, @PathVariable UUID projectId, @PathVariable UUID memoryId, @RequestBody Map<String, String> request) { return memories.updateStatus(userId, projectId, memoryId, request == null ? null : request.get("status")); }
-
-    @PostMapping("/world/index")
-    public Map<String, Object> indexWorld(@RequestAttribute UUID userId, @PathVariable UUID projectId, @Valid @RequestBody WorldKnowledgeService.IndexRequest request) { return world.index(userId, projectId, request); }
-
-    @PostMapping("/world/reindex")
-    public Map<String, Object> reindexWorld(@RequestAttribute UUID userId, @PathVariable UUID projectId) { return world.reindex(userId, projectId); }
-
-    @GetMapping("/world/search")
-    public List<Map<String, Object>> searchWorld(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestParam String q, @RequestParam(defaultValue = "8") int limit) { return world.search(userId, projectId, q, limit); }
-
-    @GetMapping("/world/graph")
-    public Map<String, Object> worldGraph(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestParam(required = false) String q, @RequestParam(defaultValue = "PROPOSED") String status, @RequestParam(defaultValue = "50") int limit) { return graph.list(userId, projectId, status, q, limit); }
-
-    @PatchMapping("/world/graph/entities/{entityId}")
-    public Map<String, Object> updateWorldEntity(@RequestAttribute UUID userId, @PathVariable UUID projectId, @PathVariable UUID entityId, @RequestBody Map<String, String> request) { return graph.updateStatus(userId, projectId, "ENTITY", entityId, request == null ? null : request.get("status")); }
-
-    @PatchMapping("/world/graph/facts/{factId}")
-    public Map<String, Object> updateWorldFact(@RequestAttribute UUID userId, @PathVariable UUID projectId, @PathVariable UUID factId, @RequestBody Map<String, String> request) { return graph.updateStatus(userId, projectId, "FACT", factId, request == null ? null : request.get("status")); }
 
     @GetMapping("/plans")
     public List<Map<String, Object>> listPlans(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestParam(required = false) UUID sessionId, @RequestParam(defaultValue = "20") int limit) { return planning.list(userId, projectId, sessionId, limit); }
@@ -124,9 +89,6 @@ public class AgentController {
 
     @GetMapping("/runs")
     public List<Map<String, Object>> listRuns(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestParam(required = false) UUID sessionId, @RequestParam(defaultValue = "20") int limit) { return runs.list(userId, projectId, sessionId, limit); }
-
-    @GetMapping("/consistency/check")
-    public Map<String, Object> consistencyCheck(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestParam(defaultValue = "50") int limit) { return consistency.checkMemoryConflicts(userId, projectId, limit); }
 
     @PostMapping("/evaluation")
     public void evaluation(@RequestAttribute UUID userId, @PathVariable UUID projectId, @RequestBody EvaluationService.EvaluationRequest request) { evaluations.record(userId, projectId, request); }

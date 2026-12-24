@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { classifyIntent } from "../src/intent-router.ts";
 import { extractSessionMemoryRecords } from "../src/session-memory.ts";
-import { extractWorldGraph, mergeWorldGraph, searchConfirmedWorldGraph } from "../src/world-graph.ts";
 import { toolRegistryEntries } from "../src/tool-registry.ts";
 import { validateProjectPath, detectPromptInjection, enforceToolPolicy } from "../src/security-policy.ts";
-import { matchProceduralRules, BUILTIN_PROCEDURAL_RULES } from "../src/memory-system.ts";
 import { createPlanFromIntent } from "../src/planner.ts";
 import { calculateEstimatedCost } from "../src/usage-ledger.ts";
 
@@ -41,25 +39,6 @@ for (const item of dataset.sessionMemory) {
 assert.ok(dataset.sessionMemory.length >= 20, "session-memory eval needs at least 20 cases");
 measure("session-memory", memoryPassed, dataset.sessionMemory.length);
 
-let graphPassed = 0;
-for (const item of dataset.worldGraph) {
-  const extracted = extractWorldGraph(item.path, item.revision, item.content, 10_000);
-  const expected = item.expected;
-  const record = extracted.find((candidate) => candidate.kind === expected.kind && (expected.kind === "ENTITY"
-    ? candidate.entityType === expected.type && candidate.canonicalName === expected.name
-    : candidate.factType === expected.type && candidate.temporalScope === expected.temporalScope && candidate.subjectName === expected.subject && candidate.predicate === expected.predicate && candidate.objectValue === expected.object));
-  const proposedHidden = searchConfirmedWorldGraph(extracted, item.query).length === 0;
-  const confirmed = extracted.map((candidate) => ({ ...candidate, status: "CONFIRMED" }));
-  const retrievable = record && searchConfirmedWorldGraph(confirmed, item.query).some((candidate) => candidate.id === record.id);
-  if (record && proposedHidden && retrievable && record.sourcePath === item.path && String(record.sourceRevision) === String(item.revision)) graphPassed++;
-}
-assert.ok(dataset.worldGraph.length >= 30, "world-graph eval needs at least 30 cases");
-const revision = dataset.graphRevisionCase;
-const oldFacts = extractWorldGraph(revision.path, revision.oldRevision, revision.content, 10_000).map((record) => ({ ...record, status: "CONFIRMED" }));
-const staleFacts = mergeWorldGraph(oldFacts, [], 11_000, [{ path: revision.path, revision: revision.newRevision }]);
-const staleHidden = searchConfirmedWorldGraph(staleFacts, revision.query).length === 0;
-measure("world-graph", graphPassed + Number(staleHidden), dataset.worldGraph.length + 1);
-
 const registry = toolRegistryEntries();
 const expectedRegistry = new Map(dataset.registry.map((entry) => [entry.name, entry]));
 const registryPassed = registry.filter((entry) => {
@@ -85,13 +64,6 @@ for (const item of dataset.securityCases || []) {
 }
 measure("security-sandbox", securityPassed, (dataset.securityCases || []).length);
 
-let proceduralPassed = 0;
-for (const item of dataset.proceduralCases || []) {
-  const matched = matchProceduralRules(BUILTIN_PROCEDURAL_RULES, item.intent, item.style);
-  if (matched.some((rule) => rule.name === item.expectedRule)) proceduralPassed++;
-}
-measure("procedural-memory", proceduralPassed, (dataset.proceduralCases || []).length);
-
 let planningPassed = 0;
 for (const item of dataset.planningCases || []) {
   const plan = createPlanFromIntent(item.goal, item.intent);
@@ -116,6 +88,6 @@ for (const result of results) {
 const byName = new Map(results.map((result) => [result.name, result.rate]));
 assert.ok(byName.get("intent") >= 0.9, "intent exact-match threshold is 90%");
 assert.ok(byName.get("slots") >= 0.85, "slot exact-match threshold is 85%");
-for (const name of ["session-memory", "world-graph", "tool-registry", "security-sandbox", "procedural-memory", "planning-steps", "usage-ledger"]) {
+for (const name of ["session-memory", "tool-registry", "security-sandbox", "planning-steps", "usage-ledger"]) {
   assert.equal(byName.get(name), 1, `${name} deterministic contract threshold is 100%`);
 }

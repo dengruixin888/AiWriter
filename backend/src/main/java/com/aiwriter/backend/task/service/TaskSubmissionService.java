@@ -15,7 +15,7 @@ import java.util.UUID;
 
 @Service
 public class TaskSubmissionService {
-    private static final Set<String> TASK_TYPES = Set.of("WORLD_REINDEX", "MEMORY_CONSISTENCY");
+    private static final Set<String> TASK_TYPES = Set.of();
     private final JdbcTemplate jdbc;
     private final TaskEventService events;
     private final ProjectAuthorizationService authorization;

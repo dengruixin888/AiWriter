@@ -173,4 +173,4 @@ df -h /
 5. **顶部 Dock 互斥切换**：`首页`、`技能广场`、`角色广场`、`设置` 切换时统一调用 `window.AiWriterPromptPlaza.close()` 隐藏浮层（**不要** `.remove()` `.plaza-overlay`），并使用 `window.__AIWRITER_GO_HOME__()` 返回主会话。
 6. **公开目录接口免登录**：`SecurityConfig.java` 仅对 `HttpMethod.GET` 的 `/api/v1/skill-plaza/**` 与 `/api/v1/prompts/**` 放行 `permitAll()`，写操作（安装/提交）仍要求鉴权。
 7. **默认书库路径**：桌面端 `data_dir()` 默认指向 `exe` 所在根目录，`configured_library_root()` 默认指向其下的 `books/`；「加载小说」会将所选目录**追加拷贝**到存储位置，不覆盖、不删除已有作品。
-8. **已移除功能（勿再引入）**：`Agent 伴写与安全`、设置中的`反馈与支持` / `关于` / `已归档会话`、分类筛选下拉框，以及 `rag-worldview.ts` / `multi-agent-crew.ts`（混合检索与四态记忆治理、Writer → Critic → Editor、多智能体审校、RAG 世界观记忆）。
+8. **已移除功能（勿再引入）**：`Agent 伴写与安全`、设置中的`反馈与支持` / `关于` / `已归档会话`、分类筛选下拉框。

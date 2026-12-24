@@ -4,19 +4,6 @@ export { boundedConversationHistory, conversationFingerprint, conversationMessag
 export { appendSessionMemory, compactSessionMemory, extractSessionMemoryRecords, memoryContext, mergeSessionMemory } from "./session-memory";
 export { bindToolRegistry, toolAccess, toolRegistryEntries, toolRegistrySpec, toolSpecsFromRegistry } from "./tool-registry";
 export { createAgentRecoveryKey, decryptAgentResumeSnapshot, encryptAgentResumeSnapshot } from "./agent-resume-crypto";
-export { extractWorldGraph, mergeWorldGraph, searchConfirmedWorldGraph, updateWorldGraphStatus, exportVisualGraph, type VisualGraphData, type VisualGraphNode, type VisualGraphEdge, type VisualTimelineEvent } from "./world-graph";
-
-// 1. 记忆系统：工作记忆、会话记忆、项目长期记忆、程序记忆
-export {
-  createWorkingMemory,
-  matchProceduralRules,
-  buildTieredMemoryContext,
-  BUILTIN_PROCEDURAL_RULES,
-  type WorkingMemory,
-  type LongTermMemoryItem,
-  type ProceduralRule,
-  type TieredMemorySystem,
-} from "./memory-system";
 
 // 2. 规划系统：显式 Plan、Step、Checkpoint、动态重规划 (Dynamic Replan)
 export {
@@ -82,12 +69,6 @@ export {
   type TraceEvent,
   type UsageSummary,
 } from "./usage-ledger";
-
-// 6. Agent 统一编排器与弹性路由
-export {
-  AgentOrchestrator,
-  type OrchestratorContext,
-} from "./agent-orchestrator";
 
 // 7. 模型容灾路由与熔断降级 (Circuit Breaker & Fallback)
 export {
